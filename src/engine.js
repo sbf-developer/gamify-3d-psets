@@ -187,6 +187,7 @@ export const input = {
 addEventListener('keydown', e => {
   const k = MAP[e.code];
   if (!k || e.metaKey || e.ctrlKey) return;
+  if (e.target.matches?.('textarea,input') && e.code !== 'Escape') return; // typing
   if (!G.paused || k === 'menu') e.preventDefault();
   if (!e.repeat) input.hits[k] = true;
   input.down[k] = true;
@@ -352,7 +353,12 @@ function updateCamera(dt) {
     camera.position.y = Math.max(camera.position.y, floor + 0.45);
   }
   camera.lookAt(cam.look);
-  const off = G.panelOpen?.() && !cam.cine && innerWidth > 760 ? innerWidth * 0.13 : 0;
+  const off =
+    G.mode?.shift && innerWidth > 1000
+      ? innerWidth * G.mode.shift
+      : G.panelOpen?.() && !cam.cine && innerWidth > 760
+        ? innerWidth * 0.13
+        : 0;
   cam.off = damp(cam.off || 0, off, 5, dt); // keep the hero clear of the code panel
   if (Math.abs(cam.off - (cam.offSet ?? -1)) > 0.5) {
     cam.offSet = cam.off;

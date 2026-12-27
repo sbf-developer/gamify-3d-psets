@@ -144,7 +144,8 @@ function menu() {
   };
 }
 addEventListener('keydown', e => {
-  if (e.code === 'KeyC' && !G.paused) hud.cycleCode();
+  if (e.target.matches?.('textarea,input') && e.code !== 'Escape') return;
+  if (e.code === 'KeyC' && !G.paused && !G.mode?.ownUi) hud.cycleCode();
   if (e.code === 'KeyM') {
     const m = toggleMute();
     hud.toast(m ? 'Sound off' : 'Sound on');

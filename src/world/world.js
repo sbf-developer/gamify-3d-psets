@@ -128,6 +128,7 @@ const c1 = new THREE.Color(),
 
 export class World {
   constructor() {
+    this.ownUi = true;
     this.S = G.save.isles?.v === 1 ? G.save.isles : (G.save.isles = NEW());
   }
   async enter() {

@@ -1,14 +1,14 @@
 // THE EXAM HALL. Explain the code out loud. Every key idea is a crystal that guards the examiner.
 import * as THREE from 'three';
-import { G, V, cam, setSky, freshRoot, addBox, rand, pick, clamp, wait, tween, back, shake, input } from './engine.js';
-import { Character, Scatter, label, glow } from './assets.js';
+import { G, V, cam, setSky, freshRoot, addBox, rand, pick, wait, tween, back, shake } from './engine.js';
+import { Character, Scatter, glow } from './assets.js';
 import { Player } from './player.js';
 import { puff, debris, confetti, beam } from './fx.js';
 import { stone, flame, motes } from './env.js';
 import { hud } from './hud.js';
 import { sfx, setSong } from './audio.js';
-import { CODE } from './code.js';
-import { Voice, canListen, judge, cap } from './voice.js';
+import { CODE, lines } from './code.js';
+import { Voice, canListen, converse, cap } from './voice.js';
 
 // q = the examiner's question, a = a short model answer, r = words that show the idea was said
 const I = (q, a, r) => ({ q, a, r });
@@ -276,16 +276,37 @@ export const STAGE_LEVELS = [
   },
 ];
 
-const twoLines = t => {
-  if (t.length < 34) return [{ t, size: 0.5 }];
-  const m = t.indexOf(' ', t.length / 2 - 4);
-  return [t.slice(0, m), t.slice(m + 1)].map(l => ({ t: l, size: 0.8 }));
+// The lines each question is about, so that nobody has to search for them.
+const LOOK = {
+  setup: [['int preferences'], ['string name', 'int votes', 'bool eliminated']],
+  vote: [['strcmp'], ['[rank] = i', 'return true'], ['return false', 'name == NULL']],
+  tabulate: [['for ('], ['if (!candidates'], ['break;']],
+  print_winner: [['votes > half'], ['voter_count / 2']],
+  find_min: [['INT_MAX'], ['return min']],
+  is_tie: [['votes != min', 'return true'], ['return false']],
+  eliminate: [['votes == min', 'eliminated = true'], ['for (']],
+  loop: [
+    ['tabulate();', 'print_winner();', 'find_min();', 'is_tie(min);', 'eliminate(min);', 'votes = 0'],
+    ['votes = 0'],
+  ],
+  count: [['text.split'], ['sum('], ['words == 0'], ['".!?"']],
+  formula: [['words * 100'], ['0.0588', '0.296'], ['index = (', '0.0588', '0.296', '15.8']],
+  grade: [['floor('], ['print(']],
+  q3: [['>='], ['ORDER BY']],
+  q5: [['LIKE']],
+  q6: [['JOIN'], ['AVG']],
+  q8: [['stars'], ['JOIN']],
+  q9: [['SELECT stars', 'FROM stars', 'JOIN movies', 'WHERE movies'], ['IN (']],
+  q11: [['DESC'], ['LIMIT']],
+  q12: [['id IN (']],
+  q13: [['WITH'], ['birth = 1958'], ['NOT IN']],
 };
 
 export class Stage {
   constructor(level, finish) {
-    this.fullCode = true;
-    this.noLock = true; // the cursor stays free: the browser may ask about the microphone at any time
+    this.ownUi = true;
+    this.noLock = true; // the cursor stays free for the conversation
+    this.shift = 0.32; // the examiner stands left of the conversation
     this.level = level;
     this.L = STAGE_LEVELS[level];
     this.finish = finish;
@@ -294,13 +315,14 @@ export class Stage {
     freshRoot();
     setSong('hub');
     hud.reset();
-    this.t0 = G.t;
-    this.ci = -1;
-    this.total = this.L.chunks.reduce((n, c) => n + c.length - 1, 0);
-    this.first = 0;
-    this.done = 0;
+    this.parts = this.L.chunks.map(([key, ...ideas]) => ({
+      key,
+      ideas: ideas.map((it, k) => ({ ...it, look: LOOK[key]?.[k] || [], tries: 0, said: [] })),
+    }));
+    this.all = this.parts.flatMap(p => p.ideas);
     this.crystals = [];
     this.phase = 'intro';
+    this.text = '';
     setSky({
       top: '#0d2f3a',
       mid: '#1f6a63',
@@ -318,27 +340,22 @@ export class Stage {
     });
     this.build();
     const p = (this.p = G.player = new Player());
-    p.place(0, 1, 5.5, Math.PI);
-    cam.pitch = 0.2;
-    cam.dist = 11;
+    p.place(0, 1, -1.5, Math.PI);
+    p.locked = true;
+    cam.pitch = 0.16;
+    cam.dist = 10.5;
     hud.show(true);
-    hud.code(this.L.chunks[0][0]);
     this.voice = new Voice({
       partial: t => this.hear(t, false),
       final: t => this.hear(t, true),
       state: (st, why) => this.micState(st, why),
     });
-    this.onKey = e => {
-      if (e.code === 'KeyT' && !e.repeat && this.useMic && !G.paused) this.voice.start();
-    };
-    addEventListener('keydown', this.onKey);
     this.ask();
   }
   exit() {
-    clearTimeout(this.quiet);
+    this.stopTalk?.abort();
     this.voice?.stop();
-    removeEventListener('keydown', this.onKey);
-    document.getElementById('micbar')?.remove();
+    this.el?.remove();
   }
   build() {
     const s = new Scatter();
@@ -414,29 +431,12 @@ export class Stage {
     this.shield.position.set(0, 3.6, -14.5);
     this.shield.userData.own = true;
     G.root.add(this.shield);
-    this.bubble = label([''], {
-      size: 2.5,
-      w: 1024,
-      h: 250,
-      bg: '#fff3da',
-      color: '#2a1a2e',
-      border: '#35c99a',
-      pad: 26,
-      radius: 40,
-      top: true,
-    });
-    this.bubble.position.set(0, 9.3, -13);
-    this.bubble.visible = false;
   }
   ask(problem = '') {
     // choose how to answer; browsers only allow the microphone after a click
     const can = canListen();
     G.pauseFor(
-      `<h2>${hud.esc(this.L.name)}</h2>${problem ? `<p class="problem">${hud.esc(problem)}</p>` : ''}<p>The examiner asks, you answer <strong>out loud</strong>, in your own words. Every key idea you explain breaks a crystal.</p><p>${
-        can
-          ? `With the microphone on, ${cap.sample ? 'Claude listens to each answer and replies. That counts towards your Claude usage.' : 'the game listens for the key ideas.'} Or check yourself: say it, reveal the model answer, and be honest.`
-          : 'There is no speech recognition here, so you check yourself: say it, reveal the model answer, and be honest.'
-      }</p><div class="row">${can ? '<button data-main data-m>Use my microphone</button><button class="alt" data-n>I check myself</button>' : '<button data-main data-n>Start</button>'}<button class="alt" data-h>Back to the island</button></div>`,
+      `<h2>${hud.esc(this.L.name)}</h2>${problem ? `<p class="problem">${hud.esc(problem)}</p>` : ''}<p>The examiner asks about your code and you explain it <strong>in your own words</strong>. Take your time. He waits until you send your answer.</p><p>Not sure about something? Say so, and he explains it. ${cap.sample ? 'Claude plays the examiner, which counts towards your Claude usage.' : ''}</p><div class="row">${can ? '<button data-main data-m>Use my microphone</button><button class="alt" data-n>I will type</button>' : '<button data-main data-n>Start</button>'}<button class="alt" data-h>Back to the island</button></div>`,
       {
         '[data-n]': () => {
           this.useMic = false;
@@ -457,36 +457,67 @@ export class Stage {
         this.begin();
       };
   }
+  // ---------- the page beside the examiner: one conversation, one piece of code ----------
   begin() {
     this.t0 = G.t;
-    hud.big(this.L.name, this.L.blurb, 2);
-    if (this.useMic) this.bar('Listening');
-    wait(1.6).then(() => this.nextChunk());
-  }
-  bar(text, cls = '') {
-    let d = document.getElementById('micbar');
-    if (!d) {
-      d = document.createElement('div');
-      d.id = 'micbar';
-      document.getElementById('hud').append(d);
-    }
-    d.className = cls;
-    d.textContent = text;
+    this.phase = 'ask';
+    const d = (this.el = document.createElement('div'));
+    d.id = 'hall';
+    d.innerHTML = `<section class="chat"><div class="log" aria-live="polite"></div><form><textarea rows="1" aria-label="Your answer"></textarea><div class="acts"><button type="button" class="mic"></button><button type="button" class="how">Explain it to me</button><button type="button" class="next">Next question</button><button class="send">Send</button></div></form></section><section class="src"><div class="code"></div><footer><span class="where"></span><nav></nav></footer></section>`;
+    document.getElementById('hud').append(d);
+    const $ = q => d.querySelector(q);
+    this.log = $('.log');
+    this.box = $('textarea');
+    this.mic = $('.mic');
+    this.nextB = $('.next');
+    this.howB = $('.how');
+    this.sendB = $('.send');
+    $('form').onsubmit = e => {
+      e.preventDefault();
+      this.send();
+    };
+    this.box.oninput = () => {
+      this.text = this.box.value; // typed corrections are kept when more speech arrives
+      this.fit();
+    };
+    this.box.onkeydown = e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        if (!this.box.value.trim() && this.q?.done) this.next();
+        else this.send();
+      }
+    };
+    this.howB.onclick = () => this.send("I'm not sure about this one. Can you explain it to me?");
+    this.nextB.onclick = () => this.next();
+    this.mic.onclick = async () => {
+      if (this.listening) {
+        this.useMic = false;
+        this.voice.stop();
+        this.micState('paused');
+      } else {
+        this.useMic = true;
+        await this.voice.start();
+      }
+      this.box.focus();
+    };
+    this.mic.hidden = !canListen();
+    this.micState(this.useMic ? 'listening' : 'paused');
+    $('nav').append(
+      ...this.parts.map((p, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.title = `Part ${i + 1}: ${CODE[p.key].file}, ${p.ideas.length} questions`;
+        b.onclick = () => this.goTo(p.ideas.find(q => !q.done && !q.left) || p.ideas[0]);
+        return b;
+      }),
+    );
+    this.goTo(this.all[0]);
   }
   micState(state, why) {
-    if (state === 'listening') {
-      if (this.phase !== 'intro') this.bar('Listening');
-      clearTimeout(this.silent);
-      this.silent = setTimeout(() => {
-        if (this.useMic && !this.answer)
-          this.bar('Listening, but I hear nothing. Is the right microphone chosen?', 'off');
-      }, 9000);
-    } else if (state === 'paused') {
-      if (this.phase !== 'intro' && this.phase !== 'end') this.bar('Microphone paused. Press T to talk again.', 'off');
-    } else {
+    this.listening = state === 'listening';
+    if (state === 'blocked') {
       this.useMic = false;
       this.voice.stop();
-      document.getElementById('micbar')?.remove();
       const reason =
         {
           not_granted: 'The microphone was not allowed.',
@@ -495,163 +526,203 @@ export class Stage {
           network: 'The speech service of this browser did not answer.',
           'audio-capture': 'No microphone was found.',
         }[why] || `The microphone did not start (${why}).`;
-      if (this.phase === 'intro') this.ask(reason + ' You can try again or check yourself.');
-      else hud.toast(reason + ' Say it out loud and check yourself instead.', 'info', 7);
+      if (this.phase === 'intro') return this.ask(reason + ' You can try again, or type your answers.');
+      this.note(reason + ' You can type instead.');
     }
-  }
-  nextChunk() {
-    this.ci++;
-    const c = this.L.chunks[this.ci];
-    if (!c) {
-      this.win();
-      return;
-    }
-    this.queue = c.slice(1).map(i => ({ ...i, tries: 0 }));
-    hud.code(c[0]);
-    hud.flushHl();
-    this.phase = 'ask';
-    this.boss.shot('Taunt');
-    sfx.rise();
-    hud.objective(
-      `Part ${this.ci + 1} of ${this.L.chunks.length}`,
-      `Say what this code does. *${this.queue.length} key idea${this.queue.length > 1 ? 's' : ''}* to hit.`,
-    );
-    this.crystals = this.queue.map((it, k) => {
-      const g = new THREE.Group(),
-        m = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.95),
-          new THREE.MeshStandardMaterial({
-            color: 0x35c99a,
-            emissive: 0x35c99a,
-            emissiveIntensity: 0.55,
-            roughness: 0.2,
-            flatShading: true,
-          }),
-        );
-      m.scale.y = 1.5;
-      m.castShadow = true;
-      m.userData.own = true;
-      g.add(m);
-      glow(0x5affc8, 4, 0.5, g);
-      G.root.add(g);
-      g.scale.setScalar(0.01);
-      tween(0.5, q => g.scale.setScalar(Math.max(0.01, q)), back);
-      it.g = g;
-      it.slot = k;
-      return it;
-    });
-    this.n0 = this.queue.length;
-    this.showQ();
-    this.stat();
-  }
-  stat() {
-    hud.stat(`Ideas *${this.done} / ${this.total}*`);
-  }
-  showQ() {
-    const q = this.queue?.[0];
-    if (!q) return;
-    this.open = false;
-    this.bubble.visible = true;
-    this.bubble.userData.set(twoLines(q.q.replace(/`/g, '')));
-    hud.card(null);
-    this.q = q;
-    this.answer = '';
-    clearTimeout(this.quiet);
-    if (this.useMic) this.bar('Listening');
+    if (!this.mic) return;
+    this.mic.textContent = this.listening ? 'Microphone on' : 'Microphone off';
+    this.mic.classList.toggle('on', this.listening);
+    this.box.placeholder = this.listening
+      ? 'I am listening. Press Enter when you are done.'
+      : 'Type your answer. Enter sends it.';
   }
   hear(text, final) {
-    if (this.phase !== 'ask' || G.paused || !this.q || this.q.dead) return;
-    const said = ((this.answer || '') + ' ' + text).trim();
-    this.bar(said.slice(-80));
-    clearTimeout(this.quiet);
-    if (final) this.answer = said;
-    if (this.q.r.test(said.toLowerCase()) && said.split(' ').length > 2) {
-      this.hit(this.q); // the key words are there: no need to ask anyone
+    // your words land in the box and stay there until you send them
+    if (this.late > G.t) {
+      if (final) this.late = 0; // the end of a sentence that was already sent
       return;
     }
-    this.quiet = setTimeout(() => this.reply(said), 2300); // a pause means the answer is finished
+    if (this.phase !== 'ask' || G.paused || this.busy) return;
+    const all = (this.text + ' ' + text).trim();
+    if (final) this.text = all;
+    this.box.value = all;
+    this.fit();
   }
-  async reply(said) {
-    const q = this.q;
-    if (this.phase !== 'ask' || !q || q.dead || this.thinking || said.split(' ').length < 3) return;
-    this.thinking = true;
-    this.bar('The examiner is thinking', 'think');
-    const v = await judge({ code: CODE[this.L.chunks[this.ci][0]].text, question: q.q, idea: q.a, said });
-    this.thinking = false;
-    if (G.mode !== this || this.q !== q || q.dead) return;
-    this.bar('Listening');
-    this.answer = '';
-    if (v.covered) {
-      this.hit(q, v.reply);
-      return;
+  fit() {
+    const b = this.box;
+    b.style.height = 'auto';
+    b.style.height = Math.min(b.scrollHeight, innerHeight * 0.36) + 'px';
+    b.scrollTop = b.scrollHeight;
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+  put(cls, html) {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.innerHTML = html;
+    this.log.append(d);
+    this.log.scrollTop = this.log.scrollHeight;
+    return d;
+  }
+  note(t) {
+    this.put('note', hud.esc(t));
+  }
+  goTo(q) {
+    if (!q) return this.win();
+    this.stopTalk?.abort();
+    const part = this.parts.find(p => p.ideas.includes(q)),
+      fresh = part !== this.part;
+    this.part = part;
+    this.q = q;
+    if (fresh) {
+      this.el.querySelector('.code').innerHTML = lines(part.key);
+      this.raise(part);
     }
-    q.talked = true;
-    sfx.ui();
-    this.boss.shot('Interact');
-    hud.card('The examiner says', v.reply);
-  }
-  hit(q, reply) {
-    // the idea landed: shoot its crystal
-    if (q.dead) return;
-    q.dead = true;
-    this.queue = this.queue.filter(x => x !== q);
-    this.done++;
-    if (!q.tries && !q.talked && !(this.open && this.useMic)) this.first++;
-    const to = q.g.position.clone();
-    this.p.heading = Math.atan2(to.x - this.p.pos.x, to.z - this.p.pos.z);
-    this.p.ch.shot('Spellcast_Shoot', { speed: 1.6 });
-    sfx.throw();
-    beam(this.p.pos.clone().setY(this.p.pos.y + 1.6), to, 0xffd98a, 0.5, 0.16);
-    wait(0.12).then(() => {
-      q.g.removeFromParent();
-      sfx.smash();
-      sfx.good(this.done % 8);
-      shake(0.6);
-      G.hitstop = 0.07;
-      debris(to, { n: 26, color: [0x35c99a, 0xb8ffe6], size: 0.45, up: 7 });
-      puff(to, { n: 30, color: [0x5affc8, 0xffffff], speed: 8 });
-      this.boss.shot('Hit_A');
-    });
-    for (const f of this.fans) if (Math.random() < 0.6) f.shot('Cheer', { speed: rand(0.9, 1.3) });
-    hud.card(null);
-    hud.clearToasts();
-    if (reply || !this.open) hud.toast(reply || q.a, 'good', reply ? 7 : 5); // already read if it was opened
-    this.stat();
-    this.open = false;
-    if (this.queue.length) wait(1).then(() => this.showQ());
-    else {
-      this.phase = 'wait';
-      this.bubble.visible = false;
-      this.boss.shot('2H_Melee_Attack_Spin');
-      wait(2.4).then(() => this.nextChunk());
-    }
-  }
-  reveal() {
-    const q = this.q;
-    if (!q || q.dead || this.open) return;
-    this.open = true;
-    sfx.ui();
-    hud.clearToasts();
-    hud.card('Model answer', q.a);
-  }
-  miss() {
-    const q = this.q;
-    if (!q || q.dead) return;
-    q.tries++;
-    this.open = false;
-    sfx.bad();
-    this.queue.push(this.queue.shift());
+    this.light(q.look);
+    this.log.replaceChildren(); // one question, one conversation
+    this.put('ask', hud.rich(q.q));
+    for (const m of q.said) this.put(m.who, m.who === 'me' ? hud.esc(m.text) : hud.rich(m.text));
+    this.text = this.box.value = '';
+    this.fit();
+    this.buttons();
+    this.box.focus();
     this.boss.shot('Taunt');
-    hud.toast('It comes back later in this part.', 'info', 2);
-    this.showQ();
+    sfx.ui();
+  }
+  buttons() {
+    const i = this.parts.indexOf(this.part),
+      k = this.part.ideas.indexOf(this.q);
+    this.el.querySelector('.where').textContent =
+      `${CODE[this.part.key].file}   part ${i + 1} of ${this.parts.length}, question ${k + 1} of ${this.part.ideas.length}`;
+    [...this.el.querySelectorAll('nav button')].forEach((b, n) => {
+      b.className = `${n === i ? 'now' : ''} ${this.parts[n].ideas.every(q => q.done) ? 'done' : ''}`;
+    });
+    this.nextB.textContent = this.q.done ? 'Next question' : 'Skip';
+    this.nextB.classList.toggle('main', !!this.q.done);
+    this.sendB.classList.toggle('main', !this.q.done);
+    this.howB.hidden = !!this.q.done;
+    this.sendB.disabled = this.howB.disabled = !!this.busy;
+  }
+  light(find, nums) {
+    const L = [...this.el.querySelectorAll('.code .ln')],
+      src = CODE[this.part.key].text.split('\n');
+    L.forEach((l, i) => l.classList.toggle('on', nums ? nums.includes(i + 1) : find.some(f => src[i].includes(f))));
+    L.find(l => l.classList.contains('on'))?.scrollIntoView({ block: 'nearest' });
+  }
+  async send(given) {
+    const q = this.q,
+      said = (given || this.box.value).trim();
+    if (this.busy || this.phase !== 'ask' || !q) return;
+    if (!said) {
+      this.box.focus();
+      return;
+    }
+    this.late = !given && this.box.value.trim() !== this.text.trim() ? G.t + 4 : 0;
+    this.text = this.box.value = '';
+    q.said.push({ who: 'me', text: said });
+    this.put('me', hud.esc(said));
+    this.busy = true;
+    this.buttons();
+    this.fit();
+    const d = this.put('him wait', 'Thinking');
+    this.stopTalk = new AbortController();
+    const r = await converse({
+      code: CODE[this.part.key].text,
+      question: q.q,
+      idea: q.a,
+      match: q.r,
+      said: q.said,
+      signal: this.stopTalk.signal,
+      onText: (t, info) => {
+        if (this.q !== q || G.mode !== this) return;
+        d.className = 'him';
+        d.innerHTML = hud.rich(t);
+        if (info.lines?.length) this.light([], info.lines);
+        this.log.scrollTop = this.log.scrollHeight;
+      },
+    });
+    this.busy = false;
+    if (G.mode !== this) return;
+    if (!r) {
+      if (this.q === q) d.remove();
+      this.buttons();
+      return;
+    }
+    q.said.push({ who: 'him', text: r.text });
+    if (this.q !== q) return this.buttons();
+    d.className = 'him';
+    d.innerHTML = hud.rich(r.text);
+    this.log.scrollTop = this.log.scrollHeight;
+    if (r.covered && !q.done) this.hit(q);
+    else if (!r.covered) {
+      q.tries++;
+      this.boss.shot('Interact');
+      sfx.ui();
+    }
+    this.buttons();
+    this.box.focus();
+    if (r.next) wait(1.6).then(() => this.q === q && G.mode === this && this.next());
+  }
+  next() {
+    const q = this.q;
+    if (this.phase !== 'ask') return;
+    if (!q.done) q.left = true;
+    const i = this.all.indexOf(q),
+      order = [...this.all.slice(i + 1), ...this.all.slice(0, i)];
+    this.goTo(order.find(x => !x.done && !x.left));
+  }
+  // ---------- the hall answers in 3D ----------
+  raise(part) {
+    for (const c of this.crystals) c.g.removeFromParent();
+    this.crystals = part.ideas
+      .filter(q => !q.done)
+      .map((q, k) => {
+        const g = new THREE.Group(),
+          m = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.8),
+            new THREE.MeshStandardMaterial({
+              color: 0x35c99a,
+              emissive: 0x35c99a,
+              emissiveIntensity: 0.55,
+              roughness: 0.2,
+              flatShading: true,
+            }),
+          );
+        m.scale.y = 1.5;
+        m.userData.own = true;
+        g.add(m);
+        glow(0x5affc8, 3.4, 0.45, g);
+        G.root.add(g);
+        g.scale.setScalar(0.01);
+        tween(0.5, v => g.scale.setScalar(Math.max(0.01, v)), back);
+        return { q, g, slot: k };
+      });
+    this.n0 = this.crystals.length;
+  }
+  hit(q) {
+    // the idea landed: its crystal breaks
+    q.done = true;
+    q.first = !q.tries;
+    q.left = false;
+    const c = this.crystals.find(c => c.q === q);
+    sfx.good(this.all.filter(q => q.done).length % 8);
+    if (c) {
+      const to = c.g.position.clone();
+      this.p.ch.shot('Spellcast_Shoot', { speed: 1.6 });
+      beam(this.p.pos.clone().setY(this.p.pos.y + 1.6), to, 0xffd98a, 0.5, 0.16);
+      wait(0.12).then(() => {
+        c.g.removeFromParent();
+        this.crystals = this.crystals.filter(x => x !== c);
+        sfx.smash();
+        shake(0.4);
+        debris(to, { n: 26, color: [0x35c99a, 0xb8ffe6], size: 0.45, up: 7 });
+        puff(to, { n: 30, color: [0x5affc8, 0xffffff], speed: 8 });
+        this.boss.shot('Hit_A');
+      });
+    }
+    for (const f of this.fans) if (Math.random() < 0.6) f.shot('Cheer', { speed: rand(0.9, 1.3) });
   }
   onAttackPress() {
-    if (this.phase === 'ask' && !this.open) this.reveal();
     return true;
-  }
-  constrain(p) {
-    p.x = clamp(p.x, -8.4, 8.4);
-    p.z = clamp(p.z, -7.5, 11);
   }
   update(dt) {
     this.boss.update(dt);
@@ -660,66 +731,53 @@ export class Stage {
       f.update(dt);
       if (f.once <= 0) f.loop('Sit_Chair_Idle');
     }
-    this.shield.material.opacity =
-      0.05 + ((this.queue?.length || 0) / (this.n0 || 1)) * 0.1 + Math.sin(G.t * 3) * 0.015;
-    for (const c of this.crystals)
-      if (!c.dead) {
-        const a = -1.57 + (c.slot - (this.n0 - 1) / 2) * 0.62,
-          on = c === this.q;
-        c.g.position.set(
-          Math.cos(a) * 6.4,
-          4.6 + Math.sin(G.t * 2 + c.slot) * 0.25 + (on ? 0.5 : 0),
-          -14.5 + Math.abs(Math.sin(a)) * 5,
-        );
-        c.g.rotation.y += dt * (on ? 2.4 : 0.8);
-      }
-    if (this.phase === 'ask') {
-      if (this.open) {
-        hud.prompt('E', 'I had it', 'Q', 'not yet');
-        if (input.hit('use')) this.hit(this.q);
-        else if (input.hit('camL')) this.miss();
-      } else hud.prompt('Click', this.useMic ? 'stuck? show the answer' : 'after you said it, show the answer');
-    } else hud.prompt(null);
+    this.shield.material.opacity = 0.05 + (this.crystals.length / (this.n0 || 1)) * 0.1 + Math.sin(G.t * 3) * 0.015;
+    for (const c of this.crystals) {
+      const a = -1.57 + (c.slot - (this.n0 - 1) / 2) * 0.6,
+        on = c.q === this.q;
+      c.g.position.set(
+        Math.cos(a) * 5.4,
+        8 + Math.sin(a) * -0.6 + Math.sin(G.t * 2 + c.slot) * 0.2 + (on ? 0.5 : 0),
+        -13.5,
+      );
+      c.g.rotation.y += dt * (on ? 2.4 : 0.8);
+    }
   }
   async win() {
     this.phase = 'end';
     this.voice.stop();
-    clearTimeout(this.silent);
-    document.getElementById('micbar')?.remove();
-    this.p.locked = true;
-    const time = Math.round(G.t - this.t0);
+    this.el.remove();
+    this.shift = 0;
+    const time = Math.round(G.t - this.t0),
+      done = this.all.filter(q => q.done).length,
+      first = this.all.filter(q => q.first).length,
+      again = this.all.filter(q => !q.first);
     this.shield.visible = false;
-    this.boss.shot('Death_C_Skeletons', { hold: true });
-    sfx.smash();
-    shake(1);
-    debris(V(0, 3, -14), { n: 60, color: [0xf0e4d0, 0x35c99a], size: 0.7 });
-    hud.big('Passed', `${this.first} of ${this.total} ideas on the first try`, 3);
-    await wait(0.8);
-    sfx.win();
-    this.p.ch.shot('Cheer');
-    for (const f of this.fans) f.shot('Cheer');
-    for (let i = 0; i < 3; i++) {
-      confetti(V(rand(-6, 6), 8, rand(-8, 2)));
+    if (done) {
+      this.boss.shot('Death_C_Skeletons', { hold: true });
+      sfx.smash();
+      shake(1);
+      debris(V(0, 3, -14), { n: 60, color: [0xf0e4d0, 0x35c99a], size: 0.7 });
+      hud.big('That was all of it', `${done} of ${this.all.length} ideas explained`, 3);
       await wait(0.8);
+      sfx.win();
+      this.p.ch.shot('Cheer');
+      for (const f of this.fans) f.shot('Cheer');
+      for (let i = 0; i < 3; i++) {
+        confetti(V(rand(-6, 6), 8, rand(-8, 2)));
+        await wait(0.8);
+      }
     }
-    const k = this.first / this.total;
+    const k = first / this.all.length;
     this.finish({
       title: this.L.name,
       stars: k > 0.85 ? 3 : k > 0.55 ? 2 : 1,
       time,
-      mist: this.total - this.first,
+      mist: again.length,
       recap: [
-        [
-          'Your time',
-          `${Math.floor(time / 60)} min ${time % 60} s for the whole explanation. A real exam answer also needs time for follow-up questions.`,
-        ],
-        ['First try', `${this.first} of ${this.total} key ideas.`],
-        [
-          'Next time',
-          k > 0.85
-            ? 'Press C to hide the code, and do it again from memory.'
-            : 'Play the matching world again, then come back here.',
-        ],
+        ['First try', `${first} of ${this.all.length} key ideas.`],
+        ...again.slice(0, 5).map(q => ['Practise', `${q.q} *${q.a}*`]),
+        ...(again.length > 5 ? [['And', `${again.length - 5} more.`]] : []),
       ],
     });
   }

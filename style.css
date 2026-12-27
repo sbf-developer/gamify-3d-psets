@@ -484,21 +484,6 @@ code {
     opacity: 0;
   }
 }
-#micbar {
-  position: absolute;
-  left: 36%;
-  top: 16px;
-  transform: translateX(-50%);
-  max-width: 26vw;
-  background: var(--coral);
-  color: #fff;
-  font-weight: 600;
-  padding: 8px 14px;
-  border-radius: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #big {
   position: fixed;
   left: 0;
@@ -827,18 +812,6 @@ dd {
   }
 }
 
-/* the exam hall is about the code, so there it is large and bright */
-.hall .ln {
-  opacity: 1;
-}
-.hall #code {
-  width: min(620px, 44vw);
-}
-.hall #code-b {
-  font-size: clamp(11px, 1vw, 15px);
-  max-height: 62vh;
-}
-
 /* Movies: the plan stays in view */
 #obj .where,
 #obj .ask {
@@ -928,13 +901,6 @@ dd {
 #strip .cmp i.none {
   background: #c23424;
   color: #fff;
-}
-#micbar.off {
-  background: var(--ink);
-}
-#micbar.think {
-  background: var(--gold);
-  color: var(--ink);
 }
 
 /* The Lantern Isles */
@@ -1378,5 +1344,206 @@ body.isles #toasts {
   .i-bar > div {
     width: 46px;
     height: 46px;
+  }
+}
+
+/* The exam hall: the examiner on the left, then one conversation, then the code it is about */
+#hall {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  bottom: 16px;
+  width: min(66vw, 1240px);
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  background: rgba(42, 26, 46, 0.96);
+  border-radius: 20px;
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: text;
+}
+#hall .chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 20px 16px 24px;
+}
+#hall .log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 6px 18px 0;
+  font-size: 17px;
+  line-height: 1.5;
+}
+#hall .log > div {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#hall .ask {
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #fff;
+  text-wrap: balance;
+  padding-bottom: 6px;
+}
+#hall .ask code {
+  font-size: 0.86em;
+}
+#hall .me {
+  align-self: flex-end;
+  max-width: 88%;
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 15px 11px;
+}
+#hall .him {
+  color: #fff;
+}
+#hall .him strong {
+  color: var(--gold);
+}
+#hall .him.wait,
+#hall .note {
+  color: #d8c3cf;
+}
+#hall form {
+  background: var(--ink2);
+  border-radius: 16px;
+  padding: 12px 12px 10px 16px;
+}
+#hall textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font: 500 18px/1.45 var(--ui);
+  min-height: 1.45em;
+  overflow-y: auto;
+}
+#hall textarea::placeholder {
+  color: #cdb7c6;
+  opacity: 1;
+}
+#hall .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+#hall .acts button {
+  font: 600 15px/1 var(--ui);
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 0;
+  cursor: pointer;
+  background: rgba(255, 243, 218, 0.13);
+  color: var(--cream);
+  box-shadow: none;
+}
+#hall .acts button:hover {
+  background: rgba(255, 243, 218, 0.24);
+}
+#hall .acts button:focus-visible,
+#hall nav button:focus-visible {
+  outline: 3px solid var(--cream);
+  outline-offset: 2px;
+}
+#hall .acts button.main {
+  background: var(--gold);
+  color: var(--ink);
+}
+#hall .acts button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#hall .acts .mic {
+  margin-right: auto;
+}
+#hall .acts .mic::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #a58c9c;
+}
+#hall .acts .mic.on::before {
+  background: var(--coral);
+}
+#hall .src {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #221425;
+}
+#hall .code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 22px 8px;
+  font: 500 clamp(12px, 0.84vw, 17px) / 1.62 var(--mono);
+  color: #f1e4dd;
+}
+#hall .ln {
+  opacity: 1;
+}
+#hall .src footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 11px 18px 13px;
+  font-size: 14px;
+  color: #cdb7c6;
+  white-space: pre-wrap;
+}
+#hall nav {
+  display: flex;
+  gap: 2px;
+}
+#hall nav button {
+  width: 22px;
+  height: 22px;
+  padding: 5px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  border-radius: 7px;
+}
+#hall nav button::before {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #5b4461;
+}
+#hall nav .done::before {
+  background: var(--teal);
+}
+#hall nav .now::before {
+  box-shadow: 0 0 0 2.5px var(--cream);
+}
+@media (max-width: 1000px) {
+  #hall {
+    left: 8px;
+    right: 8px;
+    top: 8px;
+    bottom: 8px;
+    width: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 34vh;
   }
 }

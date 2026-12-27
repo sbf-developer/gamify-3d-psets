@@ -72,3 +72,12 @@ export function paint(line, lang) {
     .map((p, i) => (i % 2 ? `<i class="s">${p}</i>` : p.replace(KW[lang], '<b>$1</b>')))
     .join('');
 }
+// A chunk as numbered lines of markup.
+export const lines = key =>
+  CODE[key].text
+    .split('\n')
+    .map((l, i) => {
+      const ind = l.match(/^ */)[0].length;
+      return `<div class="ln" data-i="${i}" style="padding-left:${ind * 0.6 + 4.2}ch;text-indent:-4.2ch"><u>${i + 1}</u>${paint(l.trimStart(), CODE[key].lang) || ' '}</div>`;
+    })
+    .join('');
