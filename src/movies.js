@@ -474,7 +474,7 @@ export class Movies {
       this.keys
         .slice(0, 9)
         .forEach(id => v.push({ k: this.name(id).slice(0, 22) || this.keyName, v: id, c: this.color(id) }));
-    hud.vars(v, !!this.S?.both);
+    hud.vars(v);
   }
   setKeys(ids, name) {
     this.keys = [...new Set(ids)];
@@ -911,7 +911,7 @@ export class Movies {
       sfx.gong();
       ring(this.R.c, { r: 8, color: INFO[S.room].c, dur: 0.8 });
       hud.hl(this.q, S.clause, S.why, 2.5);
-      if (S.both) hud.toast('Compare each id with list A and list B in the bottom left corner', 'info', 5);
+      if (S.both) hud.toast('Compare each id with list A and list B below the code', 'info', 5);
     }
     if (this.phase === 'pick' || this.phase === 'order') {
       const o = this.aimed();

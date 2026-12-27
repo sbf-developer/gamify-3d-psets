@@ -1,6 +1,6 @@
 // Everything drawn over the 3D view.
-import { G, V, camera, damp, clamp } from './engine.js';
-import { CODE, paint } from './code.js';
+import { G } from './engine.js';
+import { CODE, PLAIN, lines, paint } from './code.js';
 import { sfx } from './audio.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -12,24 +12,18 @@ let shown = null,
   queue = [],
   until = 0,
   quietAt = 0,
-  held = null,
-  card = false,
-  sx = 0,
-  sy = 0;
-const last = {},
-  head = V();
-// Where the code goes: under the hero like a subtitle, floating above the head, the whole chunk at the side, or nowhere.
-const VIEWS = ['under', 'above', 'side', 'off'],
+  held = null;
+const last = {};
+// There is one place to read: the page on the right, with the goal, the code and the numbers. C swaps the code for a
+// single line under the hero, or hides it.
+const VIEWS = ['side', 'under', 'off'],
   NAMES = {
-    under: 'Code under your hero',
-    above: 'Code above your head',
-    side: 'Full code at the side',
+    side: 'The whole code on the right',
+    under: 'Only the current line, under your hero',
     off: 'Code hidden',
   };
-const view = () => {
-  if (G.mode?.fullCode) return G.save?.hallCode === false ? 'off' : 'side'; // the exam hall shows the whole chunk or nothing
-  return G.save?.code || 'under';
-};
+const view = () => (VIEWS.includes(G.save?.page) ? G.save.page : 'side');
+let now = []; // the numbers shown right now
 
 export const hud = {
   esc,
@@ -44,9 +38,6 @@ export const hud = {
     o.classList.remove('pop');
     void o.offsetWidth;
     o.classList.add('pop');
-    o.classList.remove('quiet');
-    clearTimeout(o._t);
-    if (text && !G.mode?.fullCode) o._t = setTimeout(() => o.classList.add('quiet'), 8000);
   },
   code(key) {
     // show a chunk without marking a line
@@ -59,18 +50,35 @@ export const hud = {
       return;
     }
     shown = key;
-    const c = CODE[key];
     $('code').hidden = view() !== 'side';
-    $('code-f').textContent = c.file;
-    $('code-b').innerHTML = c.text
-      .split('\n')
-      .map((l, i) => {
-        const ind = l.match(/^ */)[0].length;
-        return `<div class="ln" data-i="${i}" style="padding-left:${ind + 4.2}ch;text-indent:-4.2ch"><u>${i + 1}</u>${paint(l.trimStart(), c.lang) || ' '}</div>`;
-      })
-      .join('');
-    $('why').innerHTML = '';
+    $('code-f').textContent = CODE[key].file;
+    $('code-b').innerHTML = lines(key, PLAIN[key]);
     $('code-b').scrollTop = 0;
+    $('why').innerHTML = '';
+    this.values();
+  },
+  // Numbers sit at the end of the line that makes them, like in a debugger. The rest go below the code.
+  values() {
+    const src = shown ? CODE[shown].text.split('\n') : [],
+      rows = [...$('code-b').querySelectorAll('.ln')];
+    rows.forEach(l => l.querySelector('output')?.remove());
+    const left = now.filter(v => {
+      const i = $('code').hidden ? -1 : src.findIndex(l => new RegExp('^\\s*(int )?' + (v.n || v.k) + ' = ').test(l));
+      if (i < 0) return true;
+      const o = document.createElement('output');
+      o.textContent = v.v;
+      if (v.ch) o.className = 'chg';
+      rows[i]?.insertBefore(o, rows[i].querySelector('small'));
+      return false;
+    });
+    const el = $('vars');
+    el.hidden = !left.length || !$('calc').hidden;
+    el.innerHTML = left
+      .map(
+        v =>
+          `<div class="${v.hot ? 'hot' : ''}${v.ch ? ' chg' : ''}"><span>${esc(v.k)}</span><output style="${v.c ? 'color:' + v.c : ''}">${esc(v.v)}</output></div>`,
+      )
+      .join('');
   },
   hl(key, find, why, hold = 0.8) {
     const bad = !!held && held.text === why;
@@ -93,65 +101,39 @@ export const hud = {
     until = 0;
   },
   cycleCode() {
-    if (G.mode?.fullCode) G.save.hallCode = G.save.hallCode === false;
-    else G.save.code = VIEWS[(VIEWS.indexOf(view()) + 1) % 4];
-    const v = view();
+    G.save.page = VIEWS[(VIEWS.indexOf(view()) + 1) % 3];
     G.persist?.();
     this.layout();
+    this.values();
     quietAt = G.t + 3;
-    this.toast(NAMES[v] + '. Press C to change.', 'info', 2.2);
+    this.pop(NAMES[view()] + '. Press C to change.', 'info', 2.2);
   },
   layout() {
     const v = view();
     $('code').hidden = v !== 'side' || !shown;
-    $('strip').hidden = !card && (!(v === 'under' || v === 'above') || !$('strip').innerHTML);
-    $('strip').className = card ? 'under' : v;
-    document.body.classList.toggle('coded', v === 'side' && !!shown);
-    document.body.classList.toggle('hall', !!G.mode?.fullCode);
+    $('strip').hidden = v !== 'under' || !$('strip').innerHTML;
   },
+  // Something to compare, below the code. Only redrawn when it changes.
   compare(title, html) {
-    // like card(), but with ready-made markup; only redrawn when it changes
-    if (this._cmp === html && card) return;
+    if (this._cmp === html) return;
     this._cmp = html;
-    card = true;
-    $('strip').innerHTML = `<header>${rich(title)}</header>${html}`;
-    this.layout();
+    $('extra').hidden = !html;
+    $('extra').innerHTML = html ? `<header>${rich(title)}</header>${html}` : '';
   },
-  // The left panel for Movies: what is wanted, the plan in plain words, and where you are in it.
-  quest(ask, steps, now, where) {
-    this.objective(steps[now] || 'Done', '');
+  // Movies: what is wanted, and the step you are on in plain words.
+  quest(ask, steps, at, where) {
+    this.objective(steps[at] || 'Done', '');
     $('obj-p').innerHTML =
-      `<span class="where">${rich(where)}</span><span class="ask"><small>Wanted</small>${esc(ask)}</span><ol>` +
-      steps.map((t, i) => `<li class="${i < now ? 'done' : i === now ? 'now' : ''}">${esc(t)}</li>`).join('') +
-      '</ol>';
+      `<span class="ask"><small>Wanted</small>${esc(ask)}</span><span class="where">Step ${Math.min(at + 1, steps.length)} of ${steps.length}. ${rich(where)}</span>`;
   },
-  card(title, text) {
-    // a message that stays until it is taken away, such as the model answer in the exam hall
-    this._cmp = null;
-    card = !!title;
-    $('strip').innerHTML = card ? `<header>${esc(title)}</header><p>${rich(text)}</p>` : '';
-    this.layout();
-  },
-  vars(list, keep) {
-    // numbers stay faint until one of them changes
-    const el = $('vars');
-    el.hidden = !list || !list.length;
-    let ch = false;
-    el.innerHTML = (list || [])
-      .map((v, i) => {
-        const id = v.k + i,
-          c = last[id] !== undefined && last[id] !== String(v.v);
-        if (c) ch = true;
-        last[id] = String(v.v);
-        return `<div class="${v.hot ? 'hot' : ''}${c ? ' chg' : ''}"><span>${esc(v.k)}</span><output style="${v.c ? 'color:' + v.c : ''}">${esc(v.v)}</output></div>`;
-      })
-      .join('');
-    el.classList.toggle('keep', !!keep);
-    if (ch || keep) {
-      el.classList.remove('faint');
-      clearTimeout(el._t);
-      if (!keep) el._t = setTimeout(() => el.classList.add('faint'), 2600);
-    } else if (!el._t) el.classList.add('faint');
+  vars(list) {
+    now = (list || []).map((v, i) => {
+      const id = v.k + i,
+        ch = last[id] !== undefined && last[id] !== String(v.v);
+      last[id] = String(v.v);
+      return { ...v, ch };
+    });
+    this.values();
   },
   hearts(n, max = 5) {
     $('hearts').innerHTML = Array.from(
@@ -180,7 +162,7 @@ export const hud = {
   },
   toast(text, kind = 'info', dur = 3.2) {
     // a mistake that also has a code line is shown on that line, not twice
-    if (kind === 'bad' && ['under', 'above'].includes(view())) {
+    if (kind === 'bad' && view() !== 'off') {
       held = { text, dur };
       return;
     }
@@ -248,6 +230,7 @@ export const hud = {
       return;
     }
     el.hidden = false;
+    $('vars').hidden = true;
     const X = v => ((v - o.lo) / (o.hi - o.lo)) * 100,
       zero = o.lo < 0 ? `<s style="left:${X(0)}%"></s>` : '';
     el.innerHTML =
@@ -265,13 +248,13 @@ export const hud = {
     $('dread').style.opacity = k;
   },
   reset() {
-    card = false;
+    document.body.classList.remove('hub');
     held = null;
-    sx = sy = 0;
+    now = [];
+    this.compare('', '');
     $('strip').innerHTML = '';
     $('strip').hidden = true;
     for (const k in last) delete last[k];
-    $('vars')._t = 0;
     this.calc(null);
     this.dread(0);
     queue = [];
@@ -287,29 +270,13 @@ export const hud = {
     $('obj-p').textContent = '';
     $('hearts').innerHTML = '';
   },
-  update(dt = 0.016) {
+  update() {
     if (held) {
       this.pop(held.text, 'bad', held.dur);
       held = null;
     }
-    const v = view(),
-      st = $('strip');
-    if ((v === 'side') !== document.body.classList.contains('coded') || ((v === 'side') === $('code').hidden && shown))
-      this.layout();
-    if (!st.hidden) {
-      st.classList.toggle('quiet', !card && G.t > quietAt);
-      if (v === 'above' && G.player && !G.cineOn?.()) {
-        head.copy(G.player.pos);
-        head.y += G.mode?.headroom || 3.1;
-        head.project(camera);
-        const w = st.offsetWidth / 2 + 12,
-          x = clamp(((head.x + 1) / 2) * innerWidth, w, innerWidth - w),
-          y = clamp(((1 - head.y) / 2) * innerHeight, st.offsetHeight + 12, innerHeight - 40);
-        sx = sx ? damp(sx, x, 9, dt) : x;
-        sy = sy ? damp(sy, y, 9, dt) : y;
-        st.style.transform = `translate(-50%,-100%) translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
-      } else st.style.transform = '';
-    }
+    const st = $('strip');
+    if (!st.hidden) st.classList.toggle('quiet', G.t > quietAt);
     if (!queue.length || G.t < until) return;
     const q = queue.shift();
     if (shown !== q.key) this.code(q.key);
@@ -319,16 +286,17 @@ export const hud = {
       src = C.text.split('\n'),
       hit = src.map((l, i) => (q.find.some(f => f && l.includes(f)) ? i : -1)).filter(i => i >= 0),
       show = [...new Set(hit.map(i => src[i].trim()))].slice(0, 2);
-    const lines = [...$('code-b').children];
-    lines.forEach((l, i) => l.classList.toggle('on', hit.includes(i)));
-    if (hit.length) {
-      const b = $('code-b');
-      b.scrollTop = Math.max(0, lines[hit[0]].offsetTop - b.clientHeight * 0.4);
-    }
-    if (q.why) $('why').innerHTML = rich(q.why);
-    $('why').classList.toggle('bad', !!q.bad);
+    const box = $('code-b'),
+      rows = [...box.querySelectorAll('.ln')];
+    rows.forEach((l, i) => l.classList.toggle('on', hit.includes(i)));
+    // the explanation has its own fixed place under the code, so the lines never jump
+    const w = $('why');
+    w.innerHTML = rich(q.why || '');
+    w.className = q.bad ? 'bad' : '';
+    void w.offsetWidth;
+    w.classList.add('new');
+    if (hit.length) box.scrollTop = Math.max(0, rows[hit[0]].offsetTop - box.clientHeight * 0.35);
     const top = /^(bool|void|int|while)/.test(src[0]) && hit[0] !== 0 ? paint(src[0], C.lang) : esc(C.file);
-    if (card) return;
     st.innerHTML = `<header>${top}</header>${show.map(l => `<pre>${paint(l, C.lang)}</pre>`).join('')}${q.why ? `<p class="${q.bad ? 'bad' : ''}">${rich(q.why)}</p>` : ''}`;
     st.classList.remove('pulse');
     void st.offsetWidth;

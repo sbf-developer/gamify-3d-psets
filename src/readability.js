@@ -826,8 +826,8 @@ export class Words {
       { k: 'letters', v: m.letters },
       { k: 'words', v: m.words },
       { k: 'sentences', v: m.sentences },
-      { k: 'L per 100', v: f1(m.L), c: '#ffc53d' },
-      { k: 'S per 100', v: f1(m.S), c: '#ff8a75' },
+      { k: 'L per 100', n: 'letters_per_100_words', v: f1(m.L), c: '#ffc53d' },
+      { k: 'S per 100', n: 'sentences_per_100_words', v: f1(m.S), c: '#ff8a75' },
     ];
     this.vars(this.fv);
     hud.hlNow(

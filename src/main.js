@@ -128,7 +128,7 @@ function menu() {
   pause(true);
   const q = ['Low', 'Medium', 'High'];
   const p = hud.panel(
-    `<h2>Paused</h2><p>Move with WASD, look with the mouse, jump twice with Space, dash with Shift. Click hits or throws, E grabs. V changes the view in Readability. C moves the code (under you, above you, at the side, hidden), N turns the music off, M turns all sound off.</p><div class="row"><button data-main data-c>Keep playing</button><button class="alt" data-h>Back to the island</button><button class="alt" data-q>Graphics: ${q[G.quality]}</button></div>`,
+    `<h2>Paused</h2><p>Move with WASD, look with the mouse, jump twice with Space, dash with Shift. Click hits or throws, E grabs. V changes the view in Readability. C changes the code (the whole page, only the current line, hidden), N turns the music off, M turns all sound off.</p><div class="row"><button data-main data-c>Keep playing</button><button class="alt" data-h>Back to the island</button><button class="alt" data-q>Graphics: ${q[G.quality]}</button></div>`,
   );
   p.querySelector('[data-c]').onclick = () => {
     hud.closePanel();
@@ -180,7 +180,7 @@ G.tick = (dt, n = 1, draw = true) => {
   if (draw) render();
 }; // used by the automated tests
 G.cineOn = () => !!cam.cine;
-G.panelOpen = () => !$('hud').hidden && !$('code').hidden;
+G.panelOpen = () => !$('hud').hidden && !$('code').hidden && !G.mode?.ownUi;
 G.run = async (sec, dt = 1 / 30) => {
   for (let t = 0; t < sec; t += dt) {
     step(dt);

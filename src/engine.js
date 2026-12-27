@@ -301,7 +301,7 @@ function camBlocked(q) {
 }
 function updateCamera(dt) {
   const p = G.player;
-  if (input.down.camL && !G.mode?.fullCode) input.mx -= 700 * dt;
+  if (input.down.camL) input.mx -= 700 * dt;
   if (input.down.camR) input.mx += 700 * dt;
   cam.yaw -= input.mx * 0.0026;
   cam.pitch = clamp(cam.pitch + input.my * 0.0021, -0.12, 1.25);
@@ -357,7 +357,7 @@ function updateCamera(dt) {
     G.mode?.shift && innerWidth > 1000
       ? innerWidth * G.mode.shift
       : G.panelOpen?.() && !cam.cine && innerWidth > 760
-        ? innerWidth * 0.13
+        ? innerWidth * 0.17
         : 0;
   cam.off = damp(cam.off || 0, off, 5, dt); // keep the hero clear of the code panel
   if (Math.abs(cam.off - (cam.offSet ?? -1)) > 0.5) {

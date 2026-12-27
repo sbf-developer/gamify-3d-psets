@@ -83,6 +83,7 @@ export class Hub {
     freshRoot();
     setSong('hub');
     hud.reset();
+    document.body.classList.add('hub');
     setSky({
       top: '#3f6fc4',
       mid: '#ffd9a8',

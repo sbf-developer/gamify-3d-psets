@@ -72,12 +72,36 @@ export function paint(line, lang) {
     .map((p, i) => (i % 2 ? `<i class="s">${p}</i>` : p.replace(KW[lang], '<b>$1</b>')))
     .join('');
 }
-// A chunk as numbered lines of markup.
-export const lines = key =>
+// A chunk as numbered lines of markup. `plain` can hold a few everyday words for some of the lines.
+export const lines = (key, plain = {}) =>
   CODE[key].text
     .split('\n')
     .map((l, i) => {
-      const ind = l.match(/^ */)[0].length;
-      return `<div class="ln" data-i="${i}" style="padding-left:${ind * 0.6 + 4.2}ch;text-indent:-4.2ch"><u>${i + 1}</u>${paint(l.trimStart(), CODE[key].lang) || ' '}</div>`;
+      const ind = l.match(/^ */)[0].length,
+        t = l.trim(),
+        say = Object.keys(plain).find(k => t.startsWith(k));
+      return `<div class="ln" data-i="${i}" style="padding-left:${ind * 0.6 + 4.2}ch;text-indent:-4.2ch"><u>${i + 1}</u>${paint(t, CODE[key].lang) || ' '}${say ? `<small>${plain[say]}</small>` : ''}</div>`;
     })
     .join('');
+// What the Python lines do, in everyday words.
+export const PLAIN = {
+  count: {
+    'words = ': 'cut the text at the spaces, count the pieces',
+    'if words == 0': 'nothing to count, so stop here',
+    'letters = ': 'add 1 for every letter a to z',
+    'sentences = ': 'add 1 for every . ! or ?',
+  },
+  formula: {
+    letters_per: 'average letters in 100 words',
+    sentences_per: 'average sentences in 100 words',
+    0.0588: 'long words push the grade up',
+    '- 0.296': 'many sentences pull it down',
+    '- 15.8': 'a fixed amount off',
+  },
+  grade: {
+    'grade = ': 'round to the nearest whole number',
+    'if grade < 1': 'too easy for grade 1',
+    'elif grade': '16 and up are one group',
+    else: 'everything in between',
+  },
+};

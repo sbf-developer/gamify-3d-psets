@@ -446,7 +446,7 @@ export class Runoff {
     const n = this.L.fakes.length;
     hud.objective(
       `Kick out ${n === 1 ? 'the fake ballot' : n + ' fake ballots'}`,
-      `Walk up to a voter to read the ballot below. The only real candidates are *${this.cands.map(c => c.n).join(', ')}*. Knock out ${n === 1 ? 'the voter' : 'everyone'} with a name that is not one of those, letter for letter.`,
+      `Walk up to a voter to read the ballot here. The only real candidates are *${this.cands.map(c => c.n).join(', ')}*. Knock out ${n === 1 ? 'the voter' : 'everyone'} with a name that is not one of those, letter for letter.`,
     );
     hud.hl('vote', 'strcmp', '`strcmp` returns 0 only when two names match exactly, capitals included.', 3);
   }
@@ -846,7 +846,7 @@ export class Runoff {
     const d = v.pos.clone().sub(this.p.pos).setY(0).normalize(),
       from = v.pos.clone();
     from.y = 0;
-    hud.card(null);
+    hud.compare('', '');
     sfx.smash();
     this.cheer();
     say(from.clone().setY(3), v.names[v.bad] + '?', { color: '#ff8a75', size: 1.6 });
@@ -1199,7 +1199,7 @@ export class Runoff {
       const v = this.aimed(),
         read = this.aimed(() => true, 6.5);
       if (read) this.inspect(read);
-      else hud.card(null);
+      else hud.compare('', '');
       if (v) {
         hud.prompt('Click', 'knock this voter out');
         pr = true;
