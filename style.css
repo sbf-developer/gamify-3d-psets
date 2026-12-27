@@ -6,9 +6,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 kbd,dd{font:700 13px/1 var(--mono);background:var(--cream);color:var(--ink);padding:5px 8px;border-radius:7px;box-shadow:0 3px 0 #c9a96c;display:inline-block}
 code{font:700 .88em var(--mono);color:var(--gold)}
 #hud{position:fixed;inset:0;pointer-events:none}
-#obj{position:absolute;left:18px;top:16px;width:min(330px,40vw);text-shadow:0 2px 0 var(--ink),0 0 14px rgba(42,26,46,.75)}
+#obj{position:absolute;left:18px;top:16px;width:min(330px,40vw);background:rgba(42,26,46,.9);border-radius:16px;padding:12px 16px 13px}
+#obj:has(#obj-t:empty){display:none}
 #obj h1{font-size:24px;line-height:1.1;margin:0 0 4px;font-weight:700;color:#fff}
-#obj p{margin:0 0 8px;font-size:16px}
+#obj p{margin:0 0 8px;font-size:16px}#obj strong{color:var(--gold)}#obj p:empty,#stat:empty,#hearts:empty{display:none}#stat{color:#fff}
 #obj.pop h1,#obj.pop p{animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:translateX(-18px) scale(.94);opacity:0}}
 #hearts svg{width:24px;margin-right:3px;fill:var(--coral);stroke:var(--ink);stroke-width:2;overflow:visible}#hearts .off{fill:var(--ink2);opacity:.6}

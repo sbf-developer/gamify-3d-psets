@@ -35,7 +35,7 @@ export class Hub {
     s.put('floor_tile_large', 0, 0.05, 0, 0.4, 1.1);
     this.portals = []; for (const k of Object.keys(MODES)) if (SPOTS[k] && !MODES[k].hidden) this.portal(k, s);
     s.build(); [[-46, -6, -52, 15, 'building_castle_blue', 7], [50, 4, -46, 13, 'building_church_blue', 8], [-62, 9, 8, 11, 'building_tower_A_red', 7], [60, -9, 20, 14, 'mountain_A_grass_trees', 8], [4, 15, -92, 18, 'building_castle_blue', 6], [-24, -12, 62, 12, 'mountain_C_grass', 7]].forEach(([x, y, z, r, n, sc], i) => { island(x, y, z, r, i * 3 + 2, null, { solid: false }); far.put(n, x, y, z, rand(6), sc); for (let j = 0; j < 7; j++) { const a = rand(6.28), q = rand(r * 0.45, r * 0.82); far.put(pick(['trees_A_large', 'trees_B_medium', 'tree_single_B', 'building_home_B_yellow', 'building_home_A_green']), x + Math.sin(a) * q, y, z + Math.cos(a) * q, rand(6), 3); } });
-    clouds(far, 46, 42, 150, -34, -10, 9); clouds(far, 16, 70, 160, 22, 48, 7); far.build({ cast: false }); motes(0xfff0c0, 22);
+    clouds(far, 46, 42, 150, -34, -10, 9); clouds(far, 16, 70, 160, 22, 48, 7); far.build({ cast: false, receive: false }); motes(0xfff0c0, 22);
     this.npc = []; for (const [k, x, z, an, t] of [['mage', -4.5, 5, 'Idle', 'Pick a portal. The red one is C, the gold one Python, the violet one SQL.'], ['barbarian', 9, -1.5, 'Sit_Floor_Idle', 'Say it out loud while you play. That is the part they grade.'], ['knight', -10, -1, 'Idle', 'The panel on the right is your own code. It lights up when you run it.']]) { const c = new Character(k); c.obj.position.set(x, 0, z); c.obj.rotation.y = Math.atan2(-x, 6 - z); c.play(an); c.line = t; addCyl(x, 0, z, 0.55, 2); this.npc.push(c); }
     if (!this.attract) this.start();
   }

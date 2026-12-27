@@ -140,7 +140,7 @@ export class Runoff {
   async end(title, sub, c) { hud.big(title, sub, 3.2); sfx.win(); this.cheer(); this.p.locked = true; this.p.ch.shot('Cheer'); hud.objective('', ''); if (c) cine(V(c.x * 0.6, c.shown + 3, c.z + 9), V(c.x, c.shown + 1.6, c.z), 1.4, 9); for (let i = 0; i < 3; i++) { await wait(0.9); confetti(V(rand(-9, 9), 9, rand(-12, -4))); }
     await wait(0.8); const time = Math.round(G.t - this.t0); this.finish({ stars: this.mist === 0 ? 3 : this.mist <= 2 ? 2 : 1, time, mist: this.mist, fast: time < this.L.par,
       recap: [['vote()', 'You compared each name with `strcmp`. A match saves the candidate\'s *index* in `preferences`.'], ['tabulate()', 'Each ballot gave one vote to its highest choice still in, then `break`.'], ['print_winner()', `More than half wins. Exactly half does not, because the test is \`>\`.`], ['find_min()', 'You found the lowest total among candidates still in.'], ['is_tie()', 'If everyone has that total, all of them win.'], ['eliminate()', 'Otherwise everyone on the minimum goes out, totals reset, and the loop repeats.']] }); }
-  onHurt() { this.hearts--; hud.hearts(this.hearts); hud.flash(); if (this.hearts <= 0) this.lose(); }
+  onHurt() { if (this.phase === 'end') return; this.hearts--; hud.hearts(this.hearts); hud.flash(); if (this.hearts <= 0) this.lose(); }
   constrain(p, v) { const d = Math.hypot(p.x, p.z); if (d > R) { p.x *= R / d; p.z *= R / d; } }
   clampCamera(c) { const d = Math.hypot(c.x, c.z); if (d > 26) { c.x *= 26 / d; c.z *= 26 / d; } c.y = Math.max(c.y, 0.6); }
   point(v) { this.arrow.visible = true; this.arrow.material.color.set('#ffffff'); this.arrow.position.set(v.pos.x, v.pos.y + 3.4 + v.names.length * 0.6 + Math.sin(G.t * 8) * 0.15, v.pos.z); }
