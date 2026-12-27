@@ -936,3 +936,447 @@ dd {
   background: var(--gold);
   color: var(--ink);
 }
+
+/* The Lantern Isles */
+#sail {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #1c4a63;
+  font-size: 24px;
+  font-weight: 600;
+}
+#sail p {
+  margin: 0;
+}
+#sail div {
+  width: 260px;
+  height: 12px;
+  border-radius: 6px;
+  background: #123447;
+  overflow: hidden;
+}
+#sail i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--gold);
+}
+.isle-ui {
+  position: absolute;
+  inset: 0;
+}
+.i-goal {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  max-width: min(320px, 40vw);
+  text-shadow:
+    0 1px 3px rgba(20, 10, 24, 0.9),
+    0 0 14px rgba(20, 10, 24, 0.7);
+}
+.i-goal strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.15;
+  color: #fff;
+}
+.i-goal span {
+  font-size: 16px;
+  line-height: 1.3;
+  display: block;
+  margin-top: 3px;
+}
+.i-goal span strong {
+  display: inline;
+  font-size: inherit;
+  color: var(--gold);
+}
+.i-goal.new {
+  animation: pop 0.4s;
+}
+.i-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-weight: 700;
+  font-size: 14px;
+  text-shadow:
+    0 1px 3px #2a1a2e,
+    0 0 8px #2a1a2e;
+}
+.i-mark b {
+  width: 15px;
+  height: 15px;
+  background: var(--gold);
+  border: 2px solid var(--ink);
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+.i-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: max-content;
+}
+.i-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 4px 6px;
+}
+.i-stat .hs {
+  display: flex;
+  gap: 2px;
+}
+.i-stat svg {
+  width: 25px;
+  fill: var(--coral);
+  stroke: var(--ink);
+  stroke-width: 2;
+  overflow: visible;
+}
+.i-stat svg.off {
+  fill: var(--ink2);
+  opacity: 0.65;
+}
+.i-stat .co {
+  font-weight: 700;
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-shadow:
+    0 1px 3px #2a1a2e,
+    0 0 8px #2a1a2e;
+}
+.i-stat .co i {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 3px solid #c97f12;
+}
+.i-bar {
+  display: flex;
+  gap: 6px;
+}
+.i-bar > div {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: rgba(42, 26, 46, 0.72);
+}
+.i-bar > div.on {
+  background: var(--cream);
+  transform: translateY(-5px);
+}
+.i-bar img,
+.bag img {
+  position: absolute;
+  inset: 5px;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+}
+.i-bar u,
+.bag u {
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 700;
+  text-decoration: none;
+  opacity: 0.75;
+  z-index: 1;
+}
+.i-bar .on u {
+  color: var(--ink);
+}
+.i-bar em,
+.bag em {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  font: 700 13px/1 var(--ui);
+  background: var(--ink);
+  color: #fff;
+  border-radius: 7px;
+  padding: 3px 5px;
+}
+.i-air {
+  position: absolute;
+  left: 50%;
+  bottom: 124px;
+  width: 180px;
+  height: 14px;
+  margin-left: -90px;
+  border-radius: 7px;
+  background: rgba(10, 40, 56, 0.7);
+  overflow: hidden;
+}
+.i-air i {
+  display: block;
+  height: 100%;
+  background: #bff3ff;
+  border-radius: 7px;
+}
+.i-air.low i {
+  background: var(--coral);
+}
+.i-boss {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  width: min(460px, 44vw);
+  text-align: center;
+  font-weight: 700;
+  font-size: 19px;
+  text-shadow: 0 1px 3px #2a1a2e;
+}
+.i-boss i {
+  display: block;
+  height: 14px;
+  margin-top: 4px;
+  border-radius: 7px;
+  background: rgba(42, 26, 46, 0.85);
+  overflow: hidden;
+}
+.i-boss b {
+  display: block;
+  height: 100%;
+  background: var(--coral);
+  transition: width 0.25s;
+}
+.i-fish {
+  position: absolute;
+  left: 62%;
+  top: 28%;
+  width: 46px;
+  height: 260px;
+  border-radius: 14px;
+  background: rgba(18, 66, 92, 0.9);
+  border: 4px solid var(--cream);
+}
+.i-fish .zone {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 26%;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.i-fish .zone.on {
+  background: rgba(150, 255, 190, 0.75);
+}
+.i-fish .fishy {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  height: 12%;
+  background: var(--gold);
+  clip-path: polygon(0 50%, 22% 12%, 60% 10%, 78% 40%, 100% 8%, 100% 92%, 78% 60%, 60% 90%, 22% 88%);
+}
+.i-fish b {
+  position: absolute;
+  left: calc(100% + 12px);
+  bottom: 0;
+  width: 10px;
+  border-radius: 5px;
+  background: var(--teal);
+}
+.i-talk {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(680px, 88vw);
+  background: rgba(42, 26, 46, 0.95);
+  border-radius: 20px;
+  padding: 16px 22px 16px;
+}
+.i-talk header {
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 18px;
+}
+.i-talk p {
+  margin: 4px 0 10px;
+  font-size: 21px;
+  line-height: 1.36;
+  min-height: 2.7em;
+  color: #fff;
+}
+.i-talk p strong {
+  color: var(--gold);
+}
+.i-talk footer {
+  display: grid;
+  gap: 5px;
+}
+.i-talk footer > kbd {
+  justify-self: end;
+}
+.i-talk footer div {
+  padding: 7px 10px;
+  border-radius: 11px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.i-talk footer div.on {
+  background: var(--ink2);
+}
+.i-talk footer div kbd {
+  margin-right: 10px;
+}
+.i-sea {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 20%, rgba(90, 230, 220, 0.12), rgba(4, 50, 76, 0.5));
+  z-index: -1;
+}
+.i-got {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  max-width: min(360px, 44vw);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 12px 18px 12px 12px;
+  animation: up 0.3s;
+}
+.i-got img {
+  width: 68px;
+  height: 68px;
+  flex: none;
+}
+.i-got strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.i-got span {
+  font-size: 15.5px;
+  line-height: 1.32;
+  display: block;
+}
+.i-got span strong {
+  display: inline;
+  font-size: inherit;
+}
+.i-got kbd {
+  background: var(--ink);
+  color: var(--cream);
+  box-shadow: none;
+  padding: 3px 7px;
+}
+.i-got.out {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+body.isles #prompt {
+  bottom: 146px;
+}
+body.talking .i-bottom,
+body.talking .i-goal {
+  display: none;
+}
+body.isles #toasts {
+  top: 84px;
+}
+#panel .bagsheet {
+  width: min(1080px, 94vw);
+  max-width: none;
+}
+.bag {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 0.85fr;
+  gap: 24px;
+  text-align: left;
+}
+.bag h2 {
+  font-size: 24px;
+  margin: 0 0 10px;
+}
+.bag button {
+  position: relative;
+  background: var(--ink2);
+  color: inherit;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 13px;
+}
+.bag button.on,
+.bag button.on strong {
+  background: var(--gold);
+  color: var(--ink);
+}
+.bag .slots,
+.bag .things {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+}
+.bag .slots button,
+.bag .things button {
+  aspect-ratio: 1;
+}
+.bag .slots {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--ink2);
+}
+.bag .about {
+  font-size: 16px;
+  min-height: 5.2em;
+  margin: 12px 0 0;
+}
+.bag .todo {
+  display: grid;
+  gap: 7px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.bag .todo button {
+  padding: 9px 13px 10px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.bag .todo strong {
+  display: block;
+  font-size: 16.5px;
+}
+.bag .todo span strong {
+  display: inline;
+  font-size: inherit;
+}
+.bag canvas {
+  width: 100%;
+  border-radius: 13px;
+  display: block;
+}
+@media (max-width: 860px) {
+  .bag {
+    grid-template-columns: 1fr;
+  }
+  .i-bar > div {
+    width: 46px;
+    height: 46px;
+  }
+}

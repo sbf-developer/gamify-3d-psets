@@ -59,6 +59,13 @@ export class Player {
     cam.yaw = h + Math.PI;
     cam.look.set(x, y + cam.height, z);
   }
+  // Put any object in the right hand.
+  hold(obj, kind = 'tool') {
+    this.wMesh?.removeFromParent();
+    this.wMesh = obj;
+    this.weapon = obj ? kind : null;
+    if (obj) this.ch.hand.add(obj);
+  }
   forward() {
     return V(Math.sin(this.heading), 0, Math.cos(this.heading));
   }
@@ -92,6 +99,7 @@ export class Player {
       v = this.vel,
       ch = this.ch;
     for (const k of ['stun', 'inv', 'dashCd', 'atkCd', 'coyote', 'buf']) if (this[k] > 0) this[k] -= dt;
+    if (G.mode?.drive?.(this, dt)) return; // swimming, sailing and the like move the hero themselves
     let ix = 0,
       iz = 0;
     if (!this.locked && this.stun <= 0) {
@@ -113,7 +121,7 @@ export class Player {
     const wx = ix * c + iz * s,
       wz = -ix * s + iz * c;
     const busy = this.atkT > 0 && this.grounded ? 0.35 : 1;
-    const sp = this.maxSpeed * busy;
+    const sp = (this.gliding ? 13 : this.maxSpeed) * busy;
     if (this.dashT > 0) {
       this.dashT -= dt;
       puff(p.clone().setY(p.y + 0.8), { n: 1, color: 0xfff3da, speed: 0.5, up: 0.5, size: 0.4, life: 0.3, grav: 0 });
@@ -179,6 +187,16 @@ export class Player {
     }
     v.y -= (v.y < 0 ? 34 : 27) * dt;
     v.y = Math.max(v.y, -30);
+    this.airT = this.grounded ? 0 : (this.airT || 0) + dt;
+    this.gliding = !this.grounded && this.airT > 0.35 && v.y < 0 && input.down.jump && !!G.mode?.canGlide?.();
+    if (this.gliding) {
+      v.y = Math.max(v.y, -2.1);
+      if (il < 0.1) {
+        const f = this.forward();
+        v.x = damp(v.x, f.x * 9, 8, dt);
+        v.z = damp(v.z, f.z * 9, 8, dt);
+      }
+    }
     if (this.dashT > 0) v.y = Math.max(v.y, 0);
     const oy = p.y;
     p.addScaledVector(v, dt);

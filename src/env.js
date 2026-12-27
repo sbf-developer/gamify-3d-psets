@@ -81,6 +81,7 @@ export function flame(x, y, z, s = 1, light = false) {
   const o = rand(9);
   let t = 0;
   G.updaters.add(dt => {
+    if (a.parent && !a.parent.visible) return; // its room is not on screen
     const f = 0.88 + Math.sin(G.t * 11 + o) * 0.07 + Math.sin(G.t * 23 + o * 3) * 0.05;
     a.scale.setScalar(2.3 * s * f);
     b.scale.set(0.8 * s * f, 1.15 * s * f, 1);

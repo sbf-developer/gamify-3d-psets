@@ -3,6 +3,7 @@ import { Runoff, RUNOFF_LEVELS } from './runoff.js';
 import { Words, WORD_LEVELS } from './readability.js';
 import { Movies, MOVIE_LEVELS } from './movies.js';
 import { Stage, STAGE_LEVELS } from './stage.js';
+import { World, WORLD_LEVELS } from './world/world.js';
 export const MODES = {
   runoff: {
     cls: Runoff,
@@ -46,5 +47,15 @@ export const MODES = {
     levels: STAGE_LEVELS,
     intro:
       'Explain your code to the examiner, out loud. Every key idea you explain breaks one of his crystals, and he answers when something is missing. No microphone? Then you check yourself against a model answer.',
+  },
+  isles: {
+    cls: World,
+    title: 'The Lantern Isles',
+    portal: 'The Lantern Isles',
+    lang: 'No code, just a break',
+    color: '#4aa8ff',
+    levels: WORLD_LEVELS,
+    open: true,
+    intro: '',
   },
 };

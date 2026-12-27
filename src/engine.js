@@ -156,6 +156,14 @@ const MAP = {
   KeyM: 'mute',
   KeyN: 'music',
   KeyV: 'view',
+  KeyI: 'bag',
+  Tab: 'bag',
+  Digit1: 'n1',
+  Digit2: 'n2',
+  Digit3: 'n3',
+  Digit4: 'n4',
+  Digit5: 'n5',
+  Digit6: 'n6',
   KeyQ: 'camL',
   KeyR: 'camR',
   Escape: 'menu',
@@ -276,6 +284,11 @@ const tmp = V(),
 function camBlocked(q) {
   for (const c of G.colliders) {
     if (!c.on || c.floor || c.nocam || q.y < c.y || q.y > c.y + c.h) continue;
+    if (c.k === 'o') {
+      const l = local(c, q.x, q.z);
+      if (Math.abs(l[0]) < c.w + 0.25 && Math.abs(l[1]) < c.d + 0.25) return true;
+      continue;
+    }
     if (
       c.k === 'c'
         ? (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < (c.r + 0.25) ** 2
@@ -394,19 +407,34 @@ export const addCyl = (x, y, z, r, h, extra) => {
   G.colliders.push(c);
   return c;
 };
+// A box turned by an angle, for houses that do not line up with the axes.
+export const addTurned = (x, y, z, w, h, d, ry, extra) => {
+  const c = { k: 'o', x, y, z, w: w / 2, h, d: d / 2, cs: Math.cos(ry), sn: Math.sin(ry), on: true, ...extra };
+  G.colliders.push(c);
+  return c;
+};
+function local(c, x, z) {
+  const dx = x - c.x,
+    dz = z - c.z;
+  return [dx * c.cs - dz * c.sn, dx * c.sn + dz * c.cs];
+}
 export function groundAt(x, z, y, r = 0.25) {
   let g = -Infinity,
     hit = null;
   for (const c of G.colliders) {
     if (!c.on) continue;
-    const top = c.y + c.h;
-    if (top > y + 0.55 || top <= g) continue;
-    const inside =
-      c.k === 'f'
+    const top = c.k === 'h' ? c.at(x, z) : c.y + c.h;
+    if ((c.k !== 'h' && top > y + 0.55) || top <= g) continue;
+    const o = c.k === 'o' && local(c, x, z);
+    const inside = o
+      ? Math.abs(o[0]) < c.w + r && Math.abs(o[1]) < c.d + r
+      : c.k === 'f'
         ? c.fn(x, z, r)
-        : c.k === 'b'
-          ? Math.abs(x - c.x) < c.w + r && Math.abs(z - c.z) < c.d + r
-          : (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2;
+        : c.k === 'h'
+          ? true
+          : c.k === 'b'
+            ? Math.abs(x - c.x) < c.w + r && Math.abs(z - c.z) < c.d + r
+            : (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2;
     if (inside) {
       g = top;
       hit = c;
@@ -426,6 +454,16 @@ export function pushOut(p, r, h) {
       if (d < m && d > 1e-4) {
         p.x = c.x + (dx / d) * m;
         p.z = c.z + (dz / d) * m;
+      }
+    } else if (c.k === 'o') {
+      const l = local(c, p.x, p.z),
+        ox = c.w + r - Math.abs(l[0]),
+        oz = c.d + r - Math.abs(l[1]);
+      if (ox > 0 && oz > 0) {
+        const a = ox < oz ? Math.sign(l[0]) * ox : 0,
+          b = ox < oz ? 0 : Math.sign(l[1]) * oz;
+        p.x += a * c.cs + b * c.sn;
+        p.z += -a * c.sn + b * c.cs;
       }
     } else {
       const dx = p.x - c.x,

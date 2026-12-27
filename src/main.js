@@ -81,6 +81,7 @@ function play(key, i) {
 function open(key) {
   // level picker for a portal
   const M = MODES[key];
+  if (M.open) return play(key, 0); // one big world, nothing to choose
   pause(true);
   hud.prompt(null);
   sfx.ui();

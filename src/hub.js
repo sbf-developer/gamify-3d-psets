@@ -74,7 +74,7 @@ export function clouds(s, n, r0, r1, y0, y1, sc = 6) {
   }
 }
 
-const SPOTS = { runoff: [-15, -5], words: [-5.6, -14.6], movies: [5.6, -14.6], stage: [15, -5] };
+const SPOTS = { runoff: [-16.5, -1], words: [-11, -11.5], movies: [0, -16.5], stage: [11, -11.5], isles: [16.5, -1] };
 export class Hub {
   constructor(open) {
     this.open = open;
@@ -123,10 +123,10 @@ export class Hub {
       );
     }
     for (const [n, x, z, ry, sc] of [
-      ['building_home_A_red', -16, 8, 1.9, 4.6],
-      ['building_windmill_red', 17, 7.5, -1.9, 4.6],
+      ['building_home_A_red', -17, 10.5, 1.9, 4.4],
+      ['building_windmill_red', 18, 10.5, -1.9, 4.4],
       ['building_well_blue', 7.5, 4.5, 0.4, 3.2],
-      ['building_market_yellow', -8.5, 11, 2.4, 3.4],
+      ['building_market_yellow', 9, 12.5, -2.4, 3.4],
     ]) {
       s.put(n, x, 0, z, ry, sc);
       addCyl(x, 0, z, sc * 0.55, 6);
@@ -170,7 +170,13 @@ export class Hub {
     motes(0xfff0c0, 22);
     this.npc = [];
     for (const [k, x, z, an, t] of [
-      ['mage', -4.5, 5, 'Idle', 'Pick a portal. Red is C, gold is Python, violet is SQL. Green is the exam hall.'],
+      [
+        'mage',
+        -4.5,
+        5,
+        'Idle',
+        'Pick a portal. Red is C, gold is Python, violet is SQL. Green is the exam hall. And when you need a break, the blue one is just for fun.',
+      ],
       ['barbarian', 8.5, -0.5, 'Sit_Floor_Idle', 'Say it out loud while you play. That is the part they grade.'],
       ['knight', -8.5, 0.5, 'Idle', 'The panel on the right is your own code. It lights up when you run it.'],
     ]) {
@@ -226,7 +232,7 @@ export class Hub {
     const l = label(
       [
         { t: M.portal, size: 0.84 },
-        { t: `${M.lang}   ${got} / ${M.levels.length * 3} stars`, size: 0.56, c: '#fff3da' },
+        { t: M.open ? M.lang : `${M.lang}   ${got} / ${M.levels.length * 3} stars`, size: 0.56, c: '#fff3da' },
       ],
       { size: 2.1, w: 520, h: 190, fade: 5, stroke: '#2a1a2e', color: '#fff' },
     );

@@ -7,12 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { G, clamp } from './engine.js';
 
-export const A = { props: {}, chars: {}, clips: {}, font: null };
+self.createImageBitmap = undefined; // decode textures through <img>, which sandboxed pages allow
+
+export const A = { props: {}, chars: {}, clips: {}, sets: {}, font: null };
 const CH = ['knight', 'barbarian', 'mage', 'rogue_hooded', 'rogue', 'skeleton', 'skeleton_mage', 'skeleton_warrior'];
 
 export async function loadAll(onProgress) {
-  const cib = self.createImageBitmap;
-  self.createImageBitmap = undefined; // decode textures through <img>, which sandboxed pages allow
   const loader = new GLTFLoader();
   let done = 0;
   const total = CH.length + 3;
@@ -26,7 +26,6 @@ export async function loadAll(onProgress) {
     new FontLoader().loadAsync('assets/font.json').then(tick),
     ...CH.map(c => loader.loadAsync(`assets/${c}.glb`).then(tick)),
   ]);
-  self.createImageBitmap = cib;
   const lambert = new Map(); // flat-coloured art does not need physically based shading, and this is much cheaper to draw
   const simple = m => {
     if (!lambert.has(m))
@@ -97,15 +96,90 @@ function bake(root) {
   return root;
 }
 
+// Scenery between the camera and the hero thins out, so a tree or a wall never hides them. 0 switches it off.
+export const peek = { value: 0 };
+function seeThrough(mat) {
+  if (mat.userData.peek) return mat;
+  mat.userData.peek = true;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.peek = peek;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float peek;\nvoid main() {').replace(
+      '#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>
+      if (peek > 0. && vViewPosition.z < peek - 1.3) {
+        float away = length(vViewPosition.xy) / vViewPosition.z * peek;
+        float d = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+        if (smoothstep(1.5, 3., away) < d) discard;
+      }`,
+    );
+  };
+  return mat;
+}
+// More models that only some worlds need.
+const extra = new GLTFLoader();
+export function loadGLB(url) {
+  return extra.loadAsync(url);
+}
+const plain = m => new THREE.MeshLambertMaterial({ map: m.map, color: m.color, side: m.side });
+export function addProps(gltf, single) {
+  for (const l of Object.values(A.props)) for (const p of l) seeThrough(p.mat);
+  gltf.scene.updateMatrixWorld(true);
+  const mats = new Map(),
+    root = gltf.scene.children[0]?.name?.startsWith('P_') ? gltf.scene : gltf.scene.children[0];
+  const take = (n, name) => {
+    const parts = [];
+    n.traverse(o => {
+      if (!o.isMesh) return;
+      if (!mats.has(o.material)) mats.set(o.material, seeThrough(plain(o.material)));
+      o.geometry.userData.shared = true;
+      parts.push({ geo: o.geometry, mat: mats.get(o.material), m: o.matrixWorld.clone(), name: o.name });
+    });
+    A.props[name] = parts;
+  };
+  if (single) take(gltf.scene, single);
+  else for (const n of root.children) take(n, n.name.replace('P_', ''));
+}
+// Animals bring their own skeleton and clips. Their flat colours move into the vertices, so each one is a single mesh.
+export function addBeast(gltf, name) {
+  const sk = [];
+  gltf.scene.traverse(o => o.isSkinnedMesh && sk.push(o));
+  const textured = sk.some(m => m.material.map);
+  const geo = mergeGeometries(
+    sk.map(m => {
+      const g = m.geometry;
+      if (!textured) {
+        const c = m.material.color,
+          n = g.attributes.position.count,
+          a = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+        g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+      }
+      const keep = ['position', 'normal', 'skinIndex', 'skinWeight', textured ? 'uv' : 'color'];
+      for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
+      if (g.index) return g;
+      return g;
+    }),
+  );
+  geo.userData.shared = true;
+  const first = sk[0];
+  first.material = new THREE.MeshLambertMaterial(textured ? { map: first.material.map } : { vertexColors: true });
+  first.geometry = geo;
+  first.name = 'Body';
+  for (const m of sk.slice(1)) m.removeFromParent();
+  A.chars[name] = gltf.scene;
+  A.sets[name] = Object.fromEntries(gltf.animations.map(a => [a.name, a]));
+}
+
 export class Character {
   constructor(kind, { show = [], scale = 1, parent = G.root, shadow = true } = {}) {
+    this.clips = A.sets[kind] || A.clips;
     this.obj = new THREE.Group();
     this.model = skClone(A.chars[kind]);
     this.obj.add(this.model);
     this.model.scale.setScalar(scale);
     this.gear = {};
     this.model.traverse(o => {
-      if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 2.6); // roomy enough for every animation
+      if (o.isSkinnedMesh) o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), A.sets[kind] ? 5 : 2.6); // roomy enough for every animation
       if (o.isMesh && !o.isSkinnedMesh) {
         this.gear[o.name] = o;
         o.visible = /Hat|Helmet|Cape|Hood/.test(o.name) || show.includes(o.name);
@@ -124,10 +198,10 @@ export class Character {
     parent.add(this.obj);
   }
   act(n) {
-    return (this.acts[n] ||= this.mixer.clipAction(A.clips[n]));
+    return (this.acts[n] ||= this.mixer.clipAction(this.clips[n]));
   }
   play(n, { fade = 0.15, speed = 1, once = false, hold = false } = {}) {
-    if (!A.clips[n]) return 0;
+    if (!this.clips[n]) return 0;
     const a = this.act(n);
     if (this.cur === a && !once) {
       a.timeScale = speed;
@@ -142,7 +216,7 @@ export class Character {
     a.play();
     if (this.cur && this.cur !== a) a.crossFadeFrom(this.cur, fade, false);
     this.cur = a;
-    const d = A.clips[n].duration / speed;
+    const d = this.clips[n].duration / speed;
     if (once) this.once = hold ? Infinity : d * 0.86;
     return d;
   }
