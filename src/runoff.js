@@ -18,7 +18,7 @@ export const RUNOFF_LEVELS = [
 const R = 18.6, BASE = 2, STEP = 1.2;
 
 export class Runoff {
-  constructor(level, finish) { this.level = level; this.L = RUNOFF_LEVELS[level]; this.finish = finish; }
+  constructor(level, finish) { this.headroom = 3.2; this.level = level; this.L = RUNOFF_LEVELS[level]; this.finish = finish; }
   async enter() {
     const L = this.L; freshRoot(); setSong('runoff'); hud.reset(); this.hearts = 5; this.mist = 0; this.t0 = G.t; this.round = 1; this.phase = 'intro'; this.combo = 0; this.fireT = 6; this.half = Math.floor(L.ballots.length / 2);
     setSky({ top: '#3b2a6b', mid: '#ff9a62', bot: '#5a1f2c', sun: [-26, 26, 30], sunCol: '#ffd2a0', sunI: 3, hemiTop: '#ffc9a8', hemiBot: '#8a3a4a', hemiI: 1.5, fog: '#d9785a', near: 45, far: 150 });
@@ -61,7 +61,7 @@ export class Runoff {
     const v = { ...o, ch, pos: ch.obj.position, goal: V(), t: rand(2), done: false, speed: 0, card: label(o.names, { size: 0.55 * o.names.length + 0.3, w: 230, h: 60 * o.names.length + 26, bg: '#fff3da', align: 'left' }), flee: Math.random() < (this.L.flee || 0) }; v.card.center.set(0.5, 0); this.voters.push(v);
   }
   drawCard(v, on = v.card) { on.userData.set(v.names.map((n, r) => ({ t: `${r + 1} ${n}`, c: '#2a1a2e', bg: CAND[v.b[r]].c, size: 0.76, strike: this.level === 0 && this.cands[v.b[r]].out }))); }
-  vars(min) { const cs = this.cands || []; hud.vars([{ k: 'voter_count', v: this.voteCount() }, { k: 'half', v: this.half }, ...cs.map(c => ({ k: `${c.n}.votes`, v: c.out ? 'eliminated' : c.votes, c: c.out ? '#94808f' : c.c })), { k: 'min', v: min ?? '?' }]); }
+  vars(min) { hud.vars([{ k: 'voter_count', v: this.voteCount() }, { k: 'half', v: this.half }, { k: 'min', v: min ?? '?' }]); }
   // ----- phases -----
   gate() { this.phase = 'gate'; const n = this.L.fakes.length; hud.objective(`Kick out ${n === 1 ? 'the fake ballot' : n + ' fake ballots'}`, 'Read the cards. One name does not match any candidate *exactly*. Hit that voter.'); hud.hl('vote', 'strcmp', '`strcmp` returns 0 only when two names match exactly, capitals included.', 3); }
   count() {
@@ -167,7 +167,7 @@ export class Runoff {
       else if (p.weapon === 'axe') { const c = this.cands.filter(c => !c.out).find(c => Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 5); if (c) { hud.prompt('Click', `chop ${c.n}'s pillar`); pr = true; } }
       for (const q of this.tools) if (q.kind !== 'gong') q.o.rotation.y += dt * 1.2;
     }
-    if (!pr) hud.prompt(null); if (this.heldCard) this.heldCard.position.y = 2.9 + Math.sin(G.t * 5) * 0.08;
+    this.headroom = this.heldCard ? 5.6 : 3.2; if (!pr) hud.prompt(null); if (this.heldCard) this.heldCard.position.y = 2.9 + Math.sin(G.t * 5) * 0.08;
     if (this.L.fire && (this.phase === 'count' || this.phase === 'decide')) { this.fireT -= dt; if (this.fireT < 0) { this.fireT = this.L.fire * rand(0.7, 1.3); this.fireball(); } }
   }
 }

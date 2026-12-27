@@ -91,7 +91,7 @@ function resize() {
 addEventListener('resize', resize);
 
 // ---------- input ----------
-const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'use', Enter: 'use', KeyF: 'attack', KeyJ: 'attack', KeyC: 'code', KeyM: 'mute', KeyQ: 'camL', KeyR: 'camR', Escape: 'menu', KeyP: 'menu', KeyH: 'help' };
+const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'use', Enter: 'use', KeyF: 'attack', KeyJ: 'attack', KeyC: 'code', KeyM: 'mute', KeyN: 'music', KeyV: 'view', KeyQ: 'camL', KeyR: 'camR', Escape: 'menu', KeyP: 'menu', KeyH: 'help' };
 export const input = {
   down: {}, hits: {}, mx: 0, my: 0, lastMouse: -9, lockWorks: true,
   hit(k) { if (this.hits[k]) { this.hits[k] = false; return true; } return false; },
@@ -183,7 +183,7 @@ export function groundAt(x, z, y, r = 0.25) {
   let g = -Infinity, hit = null;
   for (const c of G.colliders) {
     if (!c.on) continue; const top = c.y + c.h; if (top > y + 0.55 || top <= g) continue;
-    const inside = c.k === 'b' ? Math.abs(x - c.x) < c.w + r && Math.abs(z - c.z) < c.d + r : (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2;
+    const inside = c.k === 'f' ? c.fn(x, z, r) : c.k === 'b' ? Math.abs(x - c.x) < c.w + r && Math.abs(z - c.z) < c.d + r : (x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + r) ** 2;
     if (inside) { g = top; hit = c; }
   }
   return { y: g, c: hit };

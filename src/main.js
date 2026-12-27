@@ -4,7 +4,7 @@ import { loadAll } from './assets.js';
 import { loadCode } from './code.js';
 import { updateFx } from './fx.js';
 import { hud } from './hud.js';
-import { startAudio, sfx, toggleMute } from './audio.js';
+import { startAudio, sfx, toggleMute, toggleMusic } from './audio.js';
 import { Hub } from './hub.js';
 import { MODES } from './modes.js';
 
@@ -30,20 +30,22 @@ function results(key, i, r) {
   pause(true); const M = MODES[key], next = M.levels[i + 1];
   if (r.lost) { const p = hud.panel(`<h2>Process crashed</h2><p>You ran out of hearts. The red notes told you which line you broke, so try it again while it is fresh.</p><div class="row"><button data-main data-r>Run it again</button><button class="alt" data-h>Back to the island</button></div>`); p.querySelector('[data-r]').onclick = () => play(key, i); p.querySelector('[data-h]').onclick = toHub; return; }
   save[key + i] = Math.max(save[key + i] || 0, r.stars); persist();
-  const p = hud.panel(`<h2>${hud.esc(r.title || M.levels[i].name)}, done</h2><div class="stars">${[1, 2, 3].map(n => star(n <= r.stars)).join('')}</div><p>${r.time} seconds, ${r.mist === 0 ? 'no mistakes' : r.mist + (r.mist === 1 ? ' mistake' : ' mistakes')}.</p><h3>What you just ran</h3><ul class="recap">${r.recap.map(([a, b]) => `<li><code>${hud.esc(a)}</code><span>${hud.rich(b)}</span></li>`).join('')}</ul><div class="row">${next ? '<button data-main data-n>Next level</button>' : ''}${M.stage ? `<button ${next ? 'class="alt"' : 'data-main'} data-s>Explain it out loud</button>` : ''}<button class="alt" data-r>Again</button><button class="alt" data-h>Island</button></div>`);
+  const p = hud.panel(`<h2>${hud.esc(r.title || M.levels[i].name)}, done</h2><div class="stars">${[1, 2, 3].map(n => star(n <= r.stars)).join('')}</div><p>${r.time} seconds, ${key === 'stage' ? r.mist + ' to practise again' : r.mist === 0 ? 'no mistakes' : r.mist + (r.mist === 1 ? ' mistake' : ' mistakes')}.</p><h3>${key === 'stage' ? 'How it went' : 'What you just ran'}</h3><ul class="recap">${r.recap.map(([a, b]) => `<li><code>${hud.esc(a)}</code><span>${hud.rich(b)}</span></li>`).join('')}</ul><div class="row">${next ? '<button data-main data-n>Next level</button>' : ''}${M.stage ? `<button ${next ? 'class="alt"' : 'data-main'} data-s>Explain it out loud</button>` : ''}<button class="alt" data-r>Again</button><button class="alt" data-h>Island</button></div>`);
   if (next) p.querySelector('[data-n]').onclick = () => play(key, i + 1); if (M.stage) p.querySelector('[data-s]').onclick = () => play('stage', M.stage(i)); p.querySelector('[data-r]').onclick = () => play(key, i); p.querySelector('[data-h]').onclick = toHub;
 }
 function menu() {
   if (!G.mode || !$('panel').hidden) return; pause(true); const q = ['Low', 'Medium', 'High'];
-  const p = hud.panel(`<h2>Paused</h2><p>Move with WASD, look with the mouse, jump twice with Space, dash with Shift. Click hits or throws, E grabs. C hides the code, M mutes.</p><div class="row"><button data-main data-c>Keep playing</button><button class="alt" data-h>Back to the island</button><button class="alt" data-q>Graphics: ${q[G.quality]}</button></div>`);
+  const p = hud.panel(`<h2>Paused</h2><p>Move with WASD, look with the mouse, jump twice with Space, dash with Shift. Click hits or throws, E grabs. V changes the view in Readability. C moves the code (under you, above you, at the side, hidden), N turns the music off, M turns all sound off.</p><div class="row"><button data-main data-c>Keep playing</button><button class="alt" data-h>Back to the island</button><button class="alt" data-q>Graphics: ${q[G.quality]}</button></div>`);
   p.querySelector('[data-c]').onclick = () => { hud.closePanel(); pause(false); }; p.querySelector('[data-h]').onclick = toHub; p.querySelector('[data-q]').onclick = e => { perf.auto = false; setQuality((G.quality + 1) % 3); e.target.textContent = 'Graphics: ' + q[G.quality]; };
 }
-addEventListener('keydown', e => { if (e.code === 'KeyC') hud.toggleCode(); if (e.code === 'KeyM') { const m = toggleMute(); hud.toast(m ? 'Sound off' : 'Sound on'); } if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) { if (!$('panel').hidden) { const b = $('panel').querySelector('[data-c],[data-x]'); if (b) b.click(); } else if (!G.paused) menu(); } });
+addEventListener('keydown', e => { if (e.code === 'KeyC' && !G.paused) hud.cycleCode(); if (e.code === 'KeyM') { const m = toggleMute(); hud.toast(m ? 'Sound off' : 'Sound on'); } if (e.code === 'KeyN') { save.noMusic = !toggleMusic(); persist(); hud.toast(save.noMusic ? 'Music off' : 'Music on'); } if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) { if (!$('panel').hidden) { const b = $('panel').querySelector('[data-c],[data-x],[data-h]'); if (b) b.click(); } else if (!G.paused) menu(); } });
 
-function loop(t) { document.body.classList.toggle('coded', !!G.panelOpen()); if (!G.manual) { frame(t); if (!G.paused || !G.mode) updateFx(G.paused ? 0.016 : G.dt); if (!G.paused) hud.update(); } requestAnimationFrame(loop); }
-G.tick = (dt, n = 1, draw = true) => { for (let i = 0; i < n; i++) { step(dt); updateFx(G.dt); hud.update(); } if (draw) render(); }; // used by the automated tests
+function loop(t) {  if (!G.manual) { frame(t); if (!G.paused || !G.mode) updateFx(G.paused ? 0.016 : G.dt); if (!G.paused) hud.update(G.dt); } requestAnimationFrame(loop); }
+G.tick = (dt, n = 1, draw = true) => { for (let i = 0; i < n; i++) { step(dt); updateFx(G.dt); hud.update(dt); } if (draw) render(); }; // used by the automated tests
+G.cineOn = () => !!cam.cine;
 G.panelOpen = () => !$('hud').hidden && !$('code').hidden;
-G.run = async (sec, dt = 1 / 30) => { for (let t = 0; t < sec; t += dt) { step(dt); updateFx(G.dt); hud.update(); for (let k = 0; k < 6; k++) await null; } };
+G.run = async (sec, dt = 1 / 30) => { for (let t = 0; t < sec; t += dt) { step(dt); updateFx(G.dt); hud.update(dt); for (let k = 0; k < 6; k++) await null; } };
+G.pauseFor = (html, on) => { pause(true); hud.prompt(null); const p = hud.panel(html); for (const [sel, fn] of Object.entries(on)) { const b = p.querySelector(sel); if (b) b.onclick = () => { hud.closePanel(); pause(false); fn(); }; } }; // a question that stops the game
 Object.assign(G, { play, toHub, MODES, camera, scene, cam, input, renderer, hud });
 self.__G = G;
 
@@ -53,6 +55,6 @@ self.__G = G;
     await Promise.all([loadAll(k => { document.querySelector('#bar i').style.width = k * 100 + '%'; }), loadCode(), document.fonts?.load?.('600 20px Fredoka').catch(() => {}), document.fonts?.load?.('700 20px "JetBrains Mono"').catch(() => {})]);
     const hub = new Hub(open); hub.attract = true; hub.enter(); G.mode = hub; G.paused = true; hud.show(false); step(0.016); requestAnimationFrame(loop);
     $('bar').hidden = true; $('play').hidden = false; $('play').focus();
-    $('play').onclick = () => { startAudio(); sfx.portal(); $('title').hidden = true; hub.attract = false; hub.start(); pause(false); };
+    $('play').onclick = () => { toggleMusic(!save.noMusic); startAudio(); sfx.portal(); $('title').hidden = true; hub.attract = false; hub.start(); pause(false); };
   } catch (e) { console.error(e); $('bar').outerHTML = `<p>The game could not load: ${hud.esc(e.message)}. If you opened the file directly, start a local server first (see the README).</p>`; }
 })();

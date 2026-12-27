@@ -21,22 +21,22 @@ export function island(x, y, z, r, seed = 1, parentScatter, { grass = 0x7fb84e, 
 }
 export function clouds(s, n, r0, r1, y0, y1, sc = 6) { for (let i = 0; i < n; i++) { const a = rand(6.28), r = rand(r0, r1); s.put(pick(['cloud_big', 'cloud_small']), Math.sin(a) * r, rand(y0, y1), Math.cos(a) * r, rand(6), rand(0.6, 1.4) * sc); } }
 
-const SPOTS = { runoff: [-13.5, -9, 0.75], words: [0, -15.5, 0], movies: [13.5, -9, -0.75], stage: [0, 0, 0] };
+const SPOTS = { runoff: [-15, -5], words: [-5.6, -14.6], movies: [5.6, -14.6], stage: [15, -5] };
 export class Hub {
   constructor(open) { this.open = open; }
   async enter() {
     freshRoot(); setSong('hub'); hud.reset(); setSky({ top: '#3f6fc4', mid: '#ffd9a8', bot: '#e79a86', sun: [30, 24, -30], sunCol: '#ffe0b0', sunI: 3, hemiTop: '#cfe2ff', hemiBot: '#c98f7a', hemiI: 1.7, fog: '#f3c4a0', near: 60, far: 210 });
     const s = new Scatter(), far = new Scatter(); island(0, 0, 0, 24, 1);
-    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.2; if (Math.cos(a) < -0.55 && Math.abs(Math.sin(a)) < 0.5) continue; const x = Math.sin(a) * rand(19, 21.5), z = Math.cos(a) * rand(19, 21.5); if (Math.hypot(x, z - 18) < 6) continue; const n = pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'tree_single_A', 'tree_single_B']); s.put(n, x, 0, z, rand(6), n.includes('single') ? 4 : 2.8); addCyl(x, 0, z, n.includes('single') ? 0.6 : 2, 5); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.2; if (Math.cos(a) < 0.1) continue; const x = Math.sin(a) * rand(19, 21.5), z = Math.cos(a) * rand(19, 21.5); if (Math.hypot(x, z - 18) < 6) continue; const n = pick(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'tree_single_A', 'tree_single_B']); s.put(n, x, 0, z, rand(6), n.includes('single') ? 4 : 2.8); addCyl(x, 0, z, n.includes('single') ? 0.6 : 2, 5); }
     for (let i = 0; i < 24; i++) { const a = rand(6.28), r = rand(8, 21); s.put(pick(['rock_single_A', 'rock_single_C', 'rock_single_D']), Math.sin(a) * r, -0.05, Math.cos(a) * r, rand(6), rand(1.4, 2.6)); }
-    for (const [n, x, z, ry, sc] of [['building_home_A_red', -15, 7, 1.9, 4.6], ['building_windmill_red', 16.5, 4, -1.9, 4.6], ['building_well_blue', 6.5, 5.5, 0.4, 3.2], ['building_market_yellow', -8.5, 11, 2.4, 3.4]]) { s.put(n, x, 0, z, ry, sc); addCyl(x, 0, z, sc * 0.55, 6); }
+    for (const [n, x, z, ry, sc] of [['building_home_A_red', -16, 8, 1.9, 4.6], ['building_windmill_red', 17, 7.5, -1.9, 4.6], ['building_well_blue', 7.5, 4.5, 0.4, 3.2], ['building_market_yellow', -8.5, 11, 2.4, 3.4]]) { s.put(n, x, 0, z, ry, sc); addCyl(x, 0, z, sc * 0.55, 6); }
     // stepping stones from the middle to each portal
-    for (const k of ['runoff', 'words', 'movies']) { const [x, z] = SPOTS[k]; for (let i = 1; i < 6; i++) s.put('floor_tile_small', x * i / 6.6 + rand(-0.2, 0.2), 0.06, z * i / 6.6 + rand(-0.2, 0.2), rand(6), 0.8); }
+    for (const k in SPOTS) { const [x, z] = SPOTS[k]; for (let i = 1; i < 6; i++) s.put('floor_tile_small', x * i / 6.6 + rand(-0.2, 0.2), 0.06, z * i / 6.6 + rand(-0.2, 0.2), rand(6), 0.8); }
     s.put('floor_tile_large', 0, 0.05, 0, 0.4, 1.1);
     this.portals = []; for (const k of Object.keys(MODES)) if (SPOTS[k] && !MODES[k].hidden) this.portal(k, s);
     s.build(); [[-46, -6, -52, 15, 'building_castle_blue', 7], [50, 4, -46, 13, 'building_church_blue', 8], [-62, 9, 8, 11, 'building_tower_A_red', 7], [60, -9, 20, 14, 'mountain_A_grass_trees', 8], [4, 15, -92, 18, 'building_castle_blue', 6], [-24, -12, 62, 12, 'mountain_C_grass', 7]].forEach(([x, y, z, r, n, sc], i) => { island(x, y, z, r, i * 3 + 2, null, { solid: false }); far.put(n, x, y, z, rand(6), sc); for (let j = 0; j < 7; j++) { const a = rand(6.28), q = rand(r * 0.45, r * 0.82); far.put(pick(['trees_A_large', 'trees_B_medium', 'tree_single_B', 'building_home_B_yellow', 'building_home_A_green']), x + Math.sin(a) * q, y, z + Math.cos(a) * q, rand(6), 3); } });
     clouds(far, 46, 42, 150, -34, -10, 9); clouds(far, 16, 70, 160, 22, 48, 7); far.build({ cast: false, receive: false }); motes(0xfff0c0, 22);
-    this.npc = []; for (const [k, x, z, an, t] of [['mage', -4.5, 5, 'Idle', 'Pick a portal. The red one is C, the gold one Python, the violet one SQL.'], ['barbarian', 9, -1.5, 'Sit_Floor_Idle', 'Say it out loud while you play. That is the part they grade.'], ['knight', -10, -1, 'Idle', 'The panel on the right is your own code. It lights up when you run it.']]) { const c = new Character(k); c.obj.position.set(x, 0, z); c.obj.rotation.y = Math.atan2(-x, 6 - z); c.play(an); c.line = t; addCyl(x, 0, z, 0.55, 2); this.npc.push(c); }
+    this.npc = []; for (const [k, x, z, an, t] of [['mage', -4.5, 5, 'Idle', 'Pick a portal. Red is C, gold is Python, violet is SQL. Green is the exam hall.'], ['barbarian', 8.5, -0.5, 'Sit_Floor_Idle', 'Say it out loud while you play. That is the part they grade.'], ['knight', -8.5, 0.5, 'Idle', 'The panel on the right is your own code. It lights up when you run it.']]) { const c = new Character(k); c.obj.position.set(x, 0, z); c.obj.rotation.y = Math.atan2(-x, 6 - z); c.play(an); c.line = t; addCyl(x, 0, z, 0.55, 2); this.npc.push(c); }
     if (!this.attract) this.start();
   }
   portal(k, s) {
@@ -47,8 +47,8 @@ export class Hub {
     const got = M.levels.reduce((n, _, i) => n + (G.save[k + i] || 0), 0); const l = label([{ t: M.portal, size: 0.84 }, { t: `${M.lang}   ${got} / ${M.levels.length * 3} stars`, size: 0.56, c: '#fff3da' }], { size: 2.1, w: 520, h: 190, stroke: '#2a1a2e', color: '#fff' }); l.position.set(x, 8.7, z); this.portals.push({ k, pos: V(x, 0, z), d, M });
   }
   start() {
-    const p = G.player = new Player(); p.place(0, 0, 11, Math.PI); cam.pitch = 0.3; hud.show(true); const total = Object.values(G.save).reduce((a, b) => a + b, 0);
-    hud.objective('The island', total ? `You have *${total} stars*. Pick a portal.` : 'Run into a portal to start. *Runoff* is on the left.');
+    const p = G.player = new Player(); p.place(0, 0, 11, Math.PI); cam.pitch = 0.3; hud.show(true); const total = Object.entries(G.save).reduce((a, [k, v]) => a + (/\d$/.test(k) ? v : 0), 0);
+    hud.objective('The island', total ? `You have *${total} stars*. Pick a portal.` : 'Run into a portal to start. *Red* is Runoff.'); wait(7).then(() => hud.objective('', ''));
   }
   update(dt) {
     for (const c of this.npc) c.update(dt); if (this.attract) { this.a = (this.a ?? 0.5) + dt * 0.05; const a = Math.sin(this.a) * 0.5 - 0.15; camera.position.set(Math.sin(a) * 27, 8.5, Math.cos(a) * 27); cam.look.set(-4, 4, -5); camera.lookAt(cam.look); return; }
