@@ -79,6 +79,23 @@ level('Six degrees', 'The final reel. Follow the chain and leave him out.', 'Eve
    step('people', map(P, co + [102, 138]), lambda r: r['id'] in co, ['AND id NOT IN', 'WHERE id IN'], 'id IN (your list) and NOT Kevin Bacon', '`NOT IN` takes him out again.', '{name} should not be in the result.', join=True)],
   [['WITH kevin_bacon AS', 'Names a small result so it can be used twice.'], ['AND birth = 1958', 'There are two Kevin Bacons in the database.'], ['stars twice', 'His id to his movies, then those movies to everyone in them.'], ['id NOT IN', 'He starred in his own movies, so he has to be removed.']], show='name')
 
+GOALS = [
+  ['Find the movies from 2008'], ['Find Emma Stone'], ['Find the movies from 2018 or later'], ['Find the ratings of exactly 10.0'],
+  ['Find titles that start with Harry Potter'], ['Find the movies from 2012', 'Fetch their ratings'], ['Find the movies from 2010', 'Fetch their ratings'],
+  ['Find the movie Toy Story', 'See who starred in it', 'Look up their names'], ['Find the movies from 2004', 'See who starred in them', 'Look up their names'],
+  ['Find ratings of 9.0 or more', 'See who directed those movies', 'Look up their names'],
+  ['Find Chadwick Boseman', 'See which movies he was in', 'Look up the titles', 'Fetch their ratings'],
+  ['Find Johnny Depp', 'List his movies (list A)', 'Find Helena Bonham Carter', 'List her movies (list B)', 'Keep movies that are on both lists'],
+  ['Find the right Kevin Bacon', 'See which movies he was in', 'See who else was in those movies', 'Look up the names, leave Kevin out']]
+for l, g in zip(L, GOALS):
+    assert len(l['steps']) == len(g); l['names'] = {}
+    for s, t in zip(l['steps'], g):
+        s['goal'] = t
+        for r in s['rows']:  # helper names shown in small print next to the ids
+            v = r['v']
+            if 'movie_id' in v: l['names'][f"m{v['movie_id']}"] = M(v['movie_id'])['title']
+            if 'person_id' in v: l['names'][f"p{v['person_id']}"] = P(v['person_id'])['name']
+
 for i, (l, q) in enumerate(zip(L, sql)):  # run the real query on the sample and on the full database
     t = sqlite3.connect(':memory:'); t.executescript('create table movies(id integer primary key,title,year);create table people(id integer primary key,name,birth);create table stars(movie_id,person_id);create table directors(movie_id,person_id);create table ratings(movie_id,rating,votes);')
     for s in l['steps']:
