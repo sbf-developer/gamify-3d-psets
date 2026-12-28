@@ -3,6 +3,8 @@
 A 3D browser game for practising the Group A code (Runoff, Readability, Movies) by acting it out.
 The files in `code/` are the submitted solutions, unchanged. The game reads them and lights up the line you are running.
 
+![The Runoff arena, with voters holding ballots on the left and the running line of C code explained on the right](docs/screenshot.jpg)
+
 ## Play locally
 
 Browsers do not load game files from a double-clicked page, so start a small server in this folder:
