@@ -22,7 +22,7 @@ import {
   endCine,
   addCyl,
 } from '../engine.js';
-import { Character, peek, prop, glow } from '../assets.js';
+import { Character, peek, peekUp, prop, glow } from '../assets.js';
 import { Player } from '../player.js';
 import { puff, debris, ring, confetti, say, beam as flash } from '../fx.js';
 import { hud } from '../hud.js';
@@ -1178,6 +1178,8 @@ export class World {
         v.z -= (gz / l) * up;
       }
     }
+    // a dash uphill must not end inside the hill
+    if (!this.swim) p.y = Math.max(p.y, heightAt(p.x, p.z));
     (this.prev ||= V()).copy(p);
   }
   drive(p, dt) {
@@ -1695,6 +1697,7 @@ export class World {
     this.updateFishing(dt);
     ui.bossBar(this.boss);
     peek.value = cam.cine || this.under ? 0 : camera.position.distanceTo(cam.look);
+    peekUp.value = camera.position.y - cam.look.y;
     if (!ui.talking && !this.moving && !this.down && !this.busy) this.controls();
     else if (!this.fishing) hud.prompt(null);
     this.breath(dt);
@@ -1823,14 +1826,16 @@ export class World {
       w.loop('Fast_Flying');
       w.update(dt);
     }
-    // the dog walks behind you
+    // the dog trots at your side, out of the way of the camera
     const d = this.pug,
       o = d.obj.position,
-      far = Math.hypot(p.pos.x - o.x, p.pos.z - o.z);
-    if (S.q.pip === 2 && far > 2.6 && !this.swim && !this.boating) {
+      sx = p.pos.x + Math.cos(cam.yaw) * 2,
+      sz = p.pos.z - Math.sin(cam.yaw) * 2,
+      far = Math.hypot(sx - o.x, sz - o.z);
+    if (S.q.pip === 2 && far > 1.1 && !this.swim && !this.boating) {
       if (far > 24) this.pugTo(p.pos);
-      const a = Math.atan2(p.pos.x - o.x, p.pos.z - o.z),
-        sp = clamp(far * 2, 3, 10);
+      const a = Math.atan2(sx - o.x, sz - o.z),
+        sp = clamp(far * 3, 2, 11);
       d.obj.rotation.y += angDiff(d.obj.rotation.y, a) * Math.min(1, dt * 8);
       o.x += Math.sin(d.obj.rotation.y) * sp * dt;
       o.z += Math.cos(d.obj.rotation.y) * sp * dt;

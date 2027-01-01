@@ -46,6 +46,19 @@ export const PATHS = [
     [17, -6],
     [29, -19],
   ],
+  [
+    [4, 8],
+    [5, -6],
+    [6, -20],
+    [4, -34],
+    [8, -48],
+    [16, -61],
+  ], // into the forest, to the clearing with the flat rock
+  [
+    [8, -48],
+    [0, -55],
+    [-9, -60],
+  ], // and to the Mushroom King
   [AT.village, [3, 30], [6, 52], [8, 76]],
   [AT.village, [-16, 13], [-32, 10], [-46, 10], [-68, 14]],
 ];

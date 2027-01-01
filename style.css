@@ -384,6 +384,9 @@ dd {
   color: var(--gold);
   letter-spacing: 2px;
 }
+.notes {
+  white-space: pre-line;
+}
 .recap {
   margin: 0;
   padding: 0;
@@ -1470,6 +1473,17 @@ body.isles #toasts {
   font-size: 14px;
   color: #cdb7c6;
   white-space: pre-wrap;
+}
+#hall .clock {
+  margin-left: auto;
+  font: 700 17px var(--mono);
+  color: var(--cream);
+}
+#hall .clock:empty {
+  display: none;
+}
+#hall .clock.soon {
+  color: #ff9d7e;
 }
 #hall nav {
   display: flex;

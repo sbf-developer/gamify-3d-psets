@@ -45,6 +45,10 @@ Then open http://localhost:8000. There is no build step and nothing to install.
 
 The blue portal has no code in it. It is a small open world for a break: find the three embers of the lighthouse, talk to the people on the island, explore the crypt, the mine and the sunken temple, fish, sail and glide. Keys 1 to 6 pick what you hold, I opens the bag and the map, Shift dives. Progress is saved in the browser. It lives in `src/world/`, and its models load only when you walk into that portal.
 
+## Mock exam
+
+In the exam hall, level 4 is a ten-minute exam over all three programs. The examiner gives no help and moves on by himself, and writes a review at the end. Questions you miss anywhere in the hall come back in level 5, until you get them on the first try.
+
 ## Speaking
 
 As a Claude artifact, the exam hall uses Claude's dictation and lets Claude judge each answer. Run anywhere else, it uses the browser's own speech recognition and checks for key words.

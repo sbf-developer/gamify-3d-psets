@@ -46,7 +46,7 @@ export const MODES = {
     color: '#35c99a',
     levels: STAGE_LEVELS,
     intro:
-      'Explain your code to the examiner, out loud. Every key idea you explain breaks one of his crystals, and he answers when something is missing. No microphone? Then you check yourself against a model answer.',
+      'Explain your code to the examiner, out loud. Every key idea you explain breaks one of his crystals, and he explains what you are not sure about. You can also type.',
   },
   isles: {
     cls: World,

@@ -5,7 +5,7 @@ import { A, Scatter, Character, glow, label } from '../assets.js';
 import { flame, cyl, stone, gong } from '../env.js';
 import { mesh } from './kit.js';
 import { Space, drawMap } from './spaces.js';
-import { AT, buildTerrain, buildSea, heightAt as H, slopeAt, pathDist, ss } from './terrain.js';
+import { AT, noise, buildTerrain, buildSea, heightAt as H, slopeAt, pathDist, ss } from './terrain.js';
 import { Foe } from './foes.js';
 import { ember } from './items.js';
 
@@ -137,6 +137,26 @@ export function buildIsle(w) {
       [22, -12, 2],
     ])
       post(x, z, r);
+    // signs where the paths split
+    for (const [x, z, t] of [
+      [7.6, 7.4, 'Forest and mine'],
+      [-7, 15.6, 'Lighthouse and castle'],
+      [15.4, 20.4, 'Crypt'],
+      [6.4, 32, 'Dock'],
+      [9.6, -46, 'Flat rock'],
+      [5.6, -51.4, 'Mushroom King'],
+    ]) {
+      const y = H(x, z),
+        p = cyl(0.1, 0.12, 2, lam(0x7a4a2c), 6),
+        b = own(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 0.12), lam(0x9a6236)));
+      p.position.set(x, y + 1, z);
+      b.position.set(x, y + 1.75, z + 0.08);
+      b.castShadow = p.castShadow = true;
+      G.root.add(p, b);
+      addCyl(x, y, z, 0.25, 2, { nocam: true });
+      const l = nameTag(t, 0, G.root);
+      l.position.set(x, y + 2.55, z);
+    }
     // ---- lighthouse ----
     {
       const [x, z] = AT.lighthouse,
@@ -483,7 +503,10 @@ export function buildIsle(w) {
     ];
     const free = (x, z, pad = 0) =>
       pathDist(x, z) > 3.4 + pad && busy.every(([p, r]) => Math.hypot(x - p[0], z - p[1]) > r + pad * 0.5);
-    for (let i = 0, n = 0; i < 1500 && n < 250; i++) {
+    const grown = [], // every tree keeps enough distance for the hero to walk between
+      room = (x, z, r) =>
+        grown.every(t => Math.hypot(t[0] - x, t[1] - z) > t[2] + r + 1.5) && (grown.push([x, z, r]), true);
+    for (let i = 0, n = 0; i < 5000 && n < 250; i++) {
       const wood = i % 5 < 2,
         a = rnd(6.28),
         r = Math.sqrt(rnd()) * (wood ? 36 : 78),
@@ -492,9 +515,10 @@ export function buildIsle(w) {
         h = H(x, z);
       if (h < 1.6 || h > 15 || slopeAt(x, z) > 0.7 || !free(x, z, 1.5)) continue;
       if (!wood && rnd() < 0.35) continue;
-      n++;
       const dry = Math.hypot(x - AT.crypt[0], z - AT.crypt[1]) < 34,
         big = rnd() < 0.3;
+      if (!room(x, z, dry ? 0.9 : big ? 3.3 : 1.1)) continue;
+      n++;
       if (dry) {
         on(
           choose([
@@ -515,7 +539,7 @@ export function buildIsle(w) {
         addCyl(x, h - 1, z, sc * 0.72, 4.2);
       } else {
         on(choose(['tree_single_A', 'tree_single_B']), x, z, rnd(6), rnd(4.4, 6.6), -0.1);
-        addCyl(x, h - 1, z, 0.55, 6, { nocam: true });
+        addCyl(x, h - 1, z, 0.95, 6, { nocam: true });
       }
     }
     for (let i = 0; i < 420; i++) {
@@ -563,13 +587,26 @@ export function buildIsle(w) {
         rnd(6, 12),
       );
     }
-    for (const [x, z, n, sc] of [
-      [250, -120, 'mountain_A_grass_trees', 34],
-      [-260, -60, 'mountain_C_grass', 40],
-      [190, 250, 'mountain_B', 30],
-      [-60, -270, 'mountain_A_grass_trees', 44],
-    ])
-      far.put(n, x, -4, z, rnd(6), sc);
+    for (const [x, z, r, h] of [
+      [235, -130, 70, 62],
+      [290, -70, 60, 44],
+      [-250, -80, 76, 70],
+      [-300, -10, 60, 40],
+      [210, 250, 64, 48],
+      [-80, -270, 84, 76],
+      [0, -300, 66, 50],
+    ]) {
+      const g = new THREE.ConeGeometry(r, h, 9, 5),
+        q = g.attributes.position;
+      for (let k = 0; k < q.count; k++) {
+        const w1 = noise(q.getX(k) * 0.06 + x, q.getZ(k) * 0.06 + q.getY(k) * 0.05) * r * 0.16;
+        q.setX(k, q.getX(k) + w1);
+        q.setZ(k, q.getZ(k) + w1 * 0.7);
+      }
+      const m = own(new THREE.Mesh(g, lam(0x8f9bb8)));
+      m.position.set(x, h / 2 - 6, z);
+      G.root.add(m);
+    }
     far.build({ cast: false, receive: false });
     // ---- creatures ----
     for (const [k, x, z] of [

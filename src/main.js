@@ -102,7 +102,7 @@ const star = on =>
 function results(key, i, r) {
   pause(true);
   const M = MODES[key],
-    next = M.levels[i + 1];
+    next = !M.levels[i + 1]?.mock && !M.levels[i].mock && M.levels[i + 1];
   if (r.lost) {
     const p = hud.panel(
       `<h2>Process crashed</h2><p>You ran out of hearts. The red notes told you which line you broke, so try it again while it is fresh.</p><div class="row"><button data-main data-r>Run it again</button><button class="alt" data-h>Back to the island</button></div>`,
@@ -115,7 +115,7 @@ function results(key, i, r) {
   save[key + i] = Math.max(save[key + i] || 0, r.stars);
   persist();
   const p = hud.panel(
-    `<h2>${hud.esc(r.title || M.levels[i].name)}, done</h2><div class="stars">${[1, 2, 3].map(n => star(n <= r.stars)).join('')}</div><p>${r.time} seconds, ${key === 'stage' ? r.mist + ' to practise again' : r.mist === 0 ? 'no mistakes' : r.mist + (r.mist === 1 ? ' mistake' : ' mistakes')}.</p><h3>${key === 'stage' ? 'How it went' : 'What you just ran'}</h3><ul class="recap">${r.recap.map(([a, b]) => `<li><code>${hud.esc(a)}</code><span>${hud.rich(b)}</span></li>`).join('')}</ul><div class="row">${next ? '<button data-main data-n>Next level</button>' : ''}${M.stage ? `<button ${next ? 'class="alt"' : 'data-main'} data-s>Explain it out loud</button>` : ''}<button class="alt" data-r>Again</button><button class="alt" data-h>Island</button></div>`,
+    `<h2>${hud.esc(r.title || M.levels[i].name)}, done</h2><div class="stars">${[1, 2, 3].map(n => star(n <= r.stars)).join('')}</div><p>${r.time < 100 ? r.time + ' seconds' : Math.floor(r.time / 60) + ' min ' + (r.time % 60) + ' s'}, ${key === 'stage' ? r.mist + ' to practise again' : r.mist === 0 ? 'no mistakes' : r.mist + (r.mist === 1 ? ' mistake' : ' mistakes')}.</p>${r.note ? `<h3>From the examiner</h3><p class="notes">${hud.rich(r.note)}</p>` : ''}<h3>${key === 'stage' ? 'How it went' : 'What you just ran'}</h3><ul class="recap">${r.recap.map(([a, b]) => `<li><code>${hud.esc(a)}</code><span>${hud.rich(b)}</span></li>`).join('')}</ul><div class="row">${next ? '<button data-main data-n>Next level</button>' : ''}${M.stage ? `<button ${next ? 'class="alt"' : 'data-main'} data-s>Explain it out loud</button>` : ''}<button class="alt" data-r>Again</button><button class="alt" data-h>Island</button></div>`,
     700,
   );
   if (next) p.querySelector('[data-n]').onclick = () => play(key, i + 1);

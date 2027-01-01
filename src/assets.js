@@ -97,21 +97,26 @@ function bake(root) {
 }
 
 // Scenery between the camera and the hero thins out, so a tree or a wall never hides them. 0 switches it off.
-export const peek = { value: 0 };
+export const peek = { value: 0 },
+  peekUp = { value: 0 }; // how far the camera is above the hero
 function seeThrough(mat) {
   if (mat.userData.peek) return mat;
   mat.userData.peek = true;
   mat.onBeforeCompile = sh => {
     sh.uniforms.peek = peek;
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float peek;\nvoid main() {').replace(
-      '#include <clipping_planes_fragment>',
-      `#include <clipping_planes_fragment>
-      if (peek > 0. && vViewPosition.z < peek - 1.3) {
+    sh.uniforms.peekUp = peekUp;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform float peek, peekUp;\nvoid main() {')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+      float above = dot(-vViewPosition, (viewMatrix * vec4(0., 1., 0., 0.)).xyz) + peekUp; // floors stay whole, treetops do not
+      if (peek > 0. && vViewPosition.z < peek + (above > -.5 ? .4 : -1.3)) {
         float away = length(vViewPosition.xy) / vViewPosition.z * peek;
         float d = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
         if (smoothstep(1.5, 3., away) < d) discard;
       }`,
-    );
+      );
   };
   return mat;
 }

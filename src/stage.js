@@ -8,7 +8,7 @@ import { stone, flame, motes } from './env.js';
 import { hud } from './hud.js';
 import { sfx, setSong } from './audio.js';
 import { CODE, lines } from './code.js';
-import { Voice, canListen, converse, cap } from './voice.js';
+import { Voice, canListen, converse, review, cap } from './voice.js';
 
 // q = the examiner's question, a = a short model answer, r = words that show the idea was said
 const I = (q, a, r) => ({ q, a, r });
@@ -274,7 +274,85 @@ export const STAGE_LEVELS = [
       ],
     ],
   },
+  {
+    name: 'Ten-minute mock exam',
+    blurb: 'All three programs against the clock. No help, and a review at the end.',
+    mock: true,
+    minutes: 10,
+  },
+  {
+    name: 'Practise again',
+    get blurb() {
+      const n = G.save.again?.length || 0;
+      return n
+        ? `The ${n === 1 ? 'question' : n + ' questions'} you did not get on the first try.`
+        : 'Questions you miss are collected here. For now: eight random ones.';
+    },
+    weak: true,
+  },
 ];
+
+// Wide questions that open each program in the mock exam.
+const OPEN = [
+  [
+    'loop',
+    I(
+      'In about a minute: what does Runoff do, from the ballots to the winner?',
+      'It reads ranked ballots, counts first choices, and if nobody has more than half it eliminates the lowest and counts again, until someone wins or all are tied.',
+      /(vote|ballot|count).*(eliminat|lowest|last|majority|half)/,
+    ),
+  ],
+  [
+    'count',
+    I(
+      'In about a minute: how does Readability get from a text to a grade?',
+      'It counts letters, words and sentences, turns them into averages per 100 words, puts those in the Coleman-Liau formula, and rounds to a grade.',
+      /(letter|word|sentence).*(formula|index|average|hundred|100|grade)/,
+    ),
+  ],
+  [
+    'q9',
+    I(
+      'How are the tables in the movies database linked to each other?',
+      'People and movies each have an id. The stars and directors tables hold pairs of person_id and movie_id, so they connect the two.',
+      /\b(id|ids|stars|directors|person|link|connect)\b/,
+    ),
+  ],
+];
+const shuffle = a =>
+  a
+    .map(v => [Math.random(), v])
+    .sort((x, y) => x[0] - y[0])
+    .map(v => v[1]);
+// Every question of the three programs, one per entry, in the order of the code.
+const bank = () =>
+  STAGE_LEVELS.flatMap((L, n) =>
+    (L.chunks || []).flatMap(([key, ...ideas]) =>
+      ideas.map((it, k) => ({ n, key, it: { ...it, look: LOOK[key]?.[k] || [] } })),
+    ),
+  );
+function choose(L) {
+  // neighbouring questions about the same code become one part
+  let list;
+  if (L.chunks) list = bank().filter(b => STAGE_LEVELS[b.n] === L);
+  else if (L.mock) {
+    list = [5, 3, 3].flatMap((many, n) => {
+      const all = bank().filter(b => b.n === n),
+        take = new Set(shuffle(all).slice(0, many));
+      return [{ n, key: OPEN[n][0], it: { ...OPEN[n][1], look: [], open: true } }, ...all.filter(b => take.has(b))];
+    });
+  } else {
+    const wide = OPEN.map(([key, it], n) => ({ n, key, it: { ...it, look: [] } }));
+    list = [...wide, ...bank()].filter(b => G.save.again?.includes(b.it.q));
+    if (!list.length) list = shuffle(bank()).slice(0, 8);
+  }
+  const parts = [];
+  for (const { key, it } of list) {
+    if (parts.at(-1)?.key !== key) parts.push({ key, ideas: [] });
+    parts.at(-1).ideas.push({ ...it, tries: 0, said: [] });
+  }
+  return parts;
+}
 
 // The lines each question is about, so that nobody has to search for them.
 const LOOK = {
@@ -315,10 +393,7 @@ export class Stage {
     freshRoot();
     setSong('hub');
     hud.reset();
-    this.parts = this.L.chunks.map(([key, ...ideas]) => ({
-      key,
-      ideas: ideas.map((it, k) => ({ ...it, look: LOOK[key]?.[k] || [], tries: 0, said: [] })),
-    }));
+    this.parts = choose(this.L);
     this.all = this.parts.flatMap(p => p.ideas);
     this.crystals = [];
     this.phase = 'intro';
@@ -353,6 +428,7 @@ export class Stage {
     this.ask();
   }
   exit() {
+    this.remember();
     this.stopTalk?.abort();
     this.voice?.stop();
     this.el?.remove();
@@ -436,7 +512,7 @@ export class Stage {
     // choose how to answer; browsers only allow the microphone after a click
     const can = canListen();
     G.pauseFor(
-      `<h2>${hud.esc(this.L.name)}</h2>${problem ? `<p class="problem">${hud.esc(problem)}</p>` : ''}<p>The examiner asks about your code and you explain it <strong>in your own words</strong>. Take your time. He waits until you send your answer.</p><p>Not sure about something? Say so, and he explains it. ${cap.sample ? 'Claude plays the examiner, which counts towards your Claude usage.' : ''}</p><div class="row">${can ? '<button data-main data-m>Use my microphone</button><button class="alt" data-n>I will type</button>' : '<button data-main data-n>Start</button>'}<button class="alt" data-h>Back to the island</button></div>`,
+      `<h2>${hud.esc(this.L.name)}</h2>${problem ? `<p class="problem">${hud.esc(problem)}</p>` : ''}<p>The examiner asks about your code and you explain it <strong>in your own words</strong>. Take your time. He waits until you send your answer.</p><p>${this.L.mock ? `You have ${this.L.minutes} minutes for all three programs. He does not explain anything and moves on by himself, like in a real exam. Afterwards you get a review.` : 'Not sure about something? Say so, and he explains it.'} ${cap.sample ? 'Claude plays the examiner, which counts towards your Claude usage.' : ''}</p><div class="row">${can ? '<button data-main data-m>Use my microphone</button><button class="alt" data-n>I will type</button>' : '<button data-main data-n>Start</button>'}<button class="alt" data-h>Back to the island</button></div>`,
       {
         '[data-n]': () => {
           this.useMic = false;
@@ -463,7 +539,7 @@ export class Stage {
     this.phase = 'ask';
     const d = (this.el = document.createElement('div'));
     d.id = 'hall';
-    d.innerHTML = `<section class="chat"><div class="log" aria-live="polite"></div><form><textarea rows="1" aria-label="Your answer"></textarea><div class="acts"><button type="button" class="mic"></button><button type="button" class="how">Explain it to me</button><button type="button" class="next">Next question</button><button class="send">Send</button></div></form></section><section class="src"><div class="code"></div><footer><span class="where"></span><nav></nav></footer></section>`;
+    d.innerHTML = `<section class="chat"><div class="log" aria-live="polite"></div><form><textarea rows="1" aria-label="Your answer"></textarea><div class="acts"><button type="button" class="mic"></button><button type="button" class="how">Explain it to me</button><button type="button" class="next">Next question</button><button class="send">Send</button></div></form></section><section class="src"><div class="code"></div><footer><span class="where"></span><span class="clock"></span><nav></nav></footer></section>`;
     document.getElementById('hud').append(d);
     const $ = q => d.querySelector(q);
     this.log = $('.log');
@@ -577,7 +653,7 @@ export class Stage {
       this.el.querySelector('.code').innerHTML = lines(part.key);
       this.raise(part);
     }
-    this.light(q.look);
+    this.light(this.L.mock ? [] : q.look); // no hints in an exam
     this.log.replaceChildren(); // one question, one conversation
     this.put('ask', hud.rich(q.q));
     for (const m of q.said) this.put(m.who, m.who === 'me' ? hud.esc(m.text) : hud.rich(m.text));
@@ -587,6 +663,17 @@ export class Stage {
     this.box.focus();
     this.boss.shot('Taunt');
     sfx.ui();
+  }
+  // What was missed is asked again under "Practise again", until it goes right on the first try.
+  remember() {
+    const miss = new Set(G.save.again || []);
+    for (const q of this.all || []) {
+      if (!q.said.length && !q.left) continue;
+      if (q.first) miss.delete(q.q);
+      else miss.add(q.q);
+    }
+    G.save.again = [...miss];
+    G.persist?.();
   }
   buttons() {
     const i = this.parts.indexOf(this.part),
@@ -599,7 +686,7 @@ export class Stage {
     this.nextB.textContent = this.q.done ? 'Next question' : 'Skip';
     this.nextB.classList.toggle('main', !!this.q.done);
     this.sendB.classList.toggle('main', !this.q.done);
-    this.howB.hidden = !!this.q.done;
+    this.howB.hidden = !!this.q.done || !!this.L.mock;
     this.sendB.disabled = this.howB.disabled = !!this.busy;
   }
   light(find, nums) {
@@ -631,12 +718,13 @@ export class Stage {
       idea: q.a,
       match: q.r,
       said: q.said,
+      exam: !!this.L.mock,
       signal: this.stopTalk.signal,
       onText: (t, info) => {
         if (this.q !== q || G.mode !== this) return;
         d.className = 'him';
         d.innerHTML = hud.rich(t);
-        if (info.lines?.length) this.light([], info.lines);
+        if (info.lines?.length && !this.L.mock) this.light([], info.lines);
         this.log.scrollTop = this.log.scrollHeight;
       },
     });
@@ -660,7 +748,9 @@ export class Stage {
     }
     this.buttons();
     this.box.focus();
-    if (r.next) wait(1.6).then(() => this.q === q && G.mode === this && this.next());
+    if (this.L.mock && this.over) return this.win();
+    if (r.next || (this.L.mock && (q.done || q.tries > 1)))
+      wait(this.L.mock ? 2.4 : 1.6).then(() => this.q === q && G.mode === this && this.next());
   }
   next() {
     const q = this.q;
@@ -731,6 +821,20 @@ export class Stage {
       f.update(dt);
       if (f.once <= 0) f.loop('Sit_Chair_Idle');
     }
+    if (this.L.mock && this.phase === 'ask' && this.el) {
+      const left = Math.max(0, this.L.minutes * 60 - (G.t - this.t0)),
+        t = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} left`;
+      if (this.clock !== t) {
+        this.clock = t;
+        const c = this.el.querySelector('.clock');
+        c.textContent = t;
+        c.classList.toggle('soon', left < 60);
+      }
+      if (!left && !this.over) {
+        this.over = true;
+        if (!this.busy) this.win(); // otherwise his last answer comes first
+      }
+    }
     this.shield.material.opacity = 0.05 + (this.crystals.length / (this.n0 || 1)) * 0.1 + Math.sin(G.t * 3) * 0.015;
     for (const c of this.crystals) {
       const a = -1.57 + (c.slot - (this.n0 - 1) / 2) * 0.6,
@@ -744,21 +848,25 @@ export class Stage {
     }
   }
   async win() {
+    if (this.phase === 'end') return;
     this.phase = 'end';
+    this.remember();
     this.voice.stop();
     this.el.remove();
     this.shift = 0;
     const time = Math.round(G.t - this.t0),
       done = this.all.filter(q => q.done).length,
       first = this.all.filter(q => q.first).length,
-      again = this.all.filter(q => !q.first);
+      reached = this.all.filter(q => q.said.length || q.left),
+      again = (this.L.mock ? reached : this.all).filter(q => !q.first);
+    const notes = this.L.mock ? review(this.all.filter(q => q.said.length)) : null;
     this.shield.visible = false;
     if (done) {
       this.boss.shot('Death_C_Skeletons', { hold: true });
       sfx.smash();
       shake(1);
       debris(V(0, 3, -14), { n: 60, color: [0xf0e4d0, 0x35c99a], size: 0.7 });
-      hud.big('That was all of it', `${done} of ${this.all.length} ideas explained`, 3);
+      hud.big(this.over ? 'Time is up' : 'That was all of it', `${done} of ${this.all.length} ideas explained`, 3);
       await wait(0.8);
       sfx.win();
       this.p.ch.shot('Cheer');
@@ -768,14 +876,21 @@ export class Stage {
         await wait(0.8);
       }
     }
-    const k = first / this.all.length;
+    if (notes) hud.toast('The examiner is writing his review.', 'info', 6);
+    const note = notes && (await notes);
+    if (G.mode !== this) return;
+    const k = (this.L.mock ? done : first) / this.all.length;
     this.finish({
+      note,
       title: this.L.name,
       stars: k > 0.85 ? 3 : k > 0.55 ? 2 : 1,
       time,
       mist: again.length,
       recap: [
-        ['First try', `${first} of ${this.all.length} key ideas.`],
+        ['First try', `${first} of ${this.L.mock ? reached.length : this.all.length} key ideas.`],
+        ...(this.L.mock && reached.length < this.all.length
+          ? [['Not reached', `${this.all.length - reached.length} questions. Shorter answers leave room for more.`]]
+          : []),
         ...again.slice(0, 5).map(q => ['Practise', `${q.q} *${q.a}*`]),
         ...(again.length > 5 ? [['And', `${again.length - 5} more.`]] : []),
       ],

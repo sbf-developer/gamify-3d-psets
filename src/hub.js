@@ -248,7 +248,11 @@ export class Hub {
     const total = Object.entries(G.save).reduce((a, [k, v]) => a + (/\d$/.test(k) ? v : 0), 0);
     hud.objective(
       'The island',
-      total ? `You have *${total} stars*. Pick a portal.` : 'Run into a portal to start. *Red* is Runoff.',
+      G.save.again?.length
+        ? `*${G.save.again.length}* exam ${G.save.again.length === 1 ? 'question' : 'questions'} to practise again, behind the green portal.`
+        : total
+          ? `You have *${total} ${total === 1 ? 'star' : 'stars'}*. Pick a portal.`
+          : 'Run into a portal to start. *Red* is Runoff.',
     );
     wait(7).then(() => hud.objective('', ''));
   }
